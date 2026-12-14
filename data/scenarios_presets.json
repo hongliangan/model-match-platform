@@ -1,0 +1,343 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-14",
+  "conservative_defaults": {
+    "peak_to_valley_ratio": 3,
+    "input_output_ratio": 5,
+    "active_hours_per_day": 10,
+    "prefix_cache_hit_rate": 0.5,
+    "estimation_label": "行业保守中位值估算口径"
+  },
+  "business_converters": [
+    {
+      "converter_id": "contract_review_doc",
+      "label": "1 份常规合同/标书审查",
+      "unit_name": "份",
+      "input_tokens_per_unit": 35000,
+      "output_tokens_per_unit": 3000,
+      "calls_per_unit": 2,
+      "typical_io_ratio_label": "约 12:1",
+      "notes": "覆盖长文本提取与风险条文生成"
+    },
+    {
+      "converter_id": "customer_service_session",
+      "label": "1 次完整智能客服会话（约 5 轮）",
+      "unit_name": "次",
+      "input_tokens_per_unit": 4000,
+      "output_tokens_per_unit": 800,
+      "calls_per_unit": 5,
+      "typical_io_ratio_label": "5:1",
+      "notes": "含知识库 RAG 召回片段"
+    },
+    {
+      "converter_id": "active_developer_day",
+      "label": "1 名活跃研发人员 / 日",
+      "unit_name": "人",
+      "input_tokens_per_unit": 160000,
+      "output_tokens_per_unit": 80000,
+      "calls_per_unit": 100,
+      "typical_io_ratio_label": "2:1",
+      "notes": "按日均 100 次补全与问答估算"
+    },
+    {
+      "converter_id": "batch_document_item",
+      "label": "1 条批量非结构化数据/票据加工",
+      "unit_name": "条",
+      "input_tokens_per_unit": 1500,
+      "output_tokens_per_unit": 300,
+      "calls_per_unit": 1,
+      "typical_io_ratio_label": "5:1",
+      "notes": "离线批处理，无实时 TTFT 压力"
+    },
+    {
+      "converter_id": "enterprise_rag_query",
+      "label": "1 次企业知识库 RAG 问答",
+      "unit_name": "次",
+      "input_tokens_per_unit": 3000,
+      "output_tokens_per_unit": 600,
+      "calls_per_unit": 1,
+      "typical_io_ratio_label": "5:1",
+      "notes": "常规内部办公高频问答"
+    },
+    {
+      "converter_id": "enterprise_rag_employee_day",
+      "label": "1 名活跃办公员工 / 日（约 15 次 RAG 与公文问答）",
+      "unit_name": "人",
+      "input_tokens_per_unit": 45000,
+      "output_tokens_per_unit": 9000,
+      "calls_per_unit": 15,
+      "typical_io_ratio_label": "5:1",
+      "notes": "按每人日均 15 次企业知识库 RAG 问答（3,000/600 Tokens）折算"
+    },
+    {
+      "converter_id": "strategic_agent_task",
+      "label": "1 次复杂 Agent 与战略分析任务",
+      "unit_name": "次",
+      "input_tokens_per_unit": 60000,
+      "output_tokens_per_unit": 12000,
+      "calls_per_unit": 8,
+      "typical_io_ratio_label": "5:1",
+      "notes": "含多步推理规划、工具调用与跨文档长文综合"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "contract_deep_review",
+      "name": "合同与标书风险深审",
+      "summary": "涉密长文档条款提取与高风险合规深审，严控漏报与数据不出域。",
+      "converter_id": "contract_review_doc",
+      "business_unit_label": "日均审查合同/标书份数",
+      "business_unit_short": "份/日",
+      "default_volume": 200,
+      "fallback_volume": 100,
+      "default_alpha": 0.70,
+      "core_dimension_redline": 80,
+      "capability_weights": {
+        "reasoning": 0.35,
+        "coding": 0.0,
+        "chinese_long_context": 0.35,
+        "anti_hallucination": 0.25,
+        "instruction_tool": 0.05,
+        "multimodal_ocr": 0.0
+      },
+      "default_constraints": {
+        "strict_data_residency": true,
+        "domestic_chip_required": true,
+        "required_context_k": 64,
+        "require_vision": false,
+        "max_vram_gb": null,
+        "require_ha_failover": true
+      },
+      "traffic_profile": {
+        "peak_to_valley_ratio": 2,
+        "ttft_limit_ms": 5000,
+        "is_offline_batch": false,
+        "active_hours_per_day": 10,
+        "prefix_cache_hit_rate": 0.70
+      },
+      "ascend_defaults": {
+        "preferred_chip": "auto",
+        "form_factor": "auto",
+        "air_cooled_only": false,
+        "enable_pd_1to1": true,
+        "enable_dist_kv_cache": true
+      },
+      "recommended_direction": "私有化大小模型级联（轻量提取 + 旗舰复核）"
+    },
+    {
+      "scenario_id": "high_concurrency_cs",
+      "name": "高并发在线智能客服",
+      "summary": "强潮汐、高并发在线交互，兼顾 800ms 首字响应、低幻觉与高峰弹性成本。",
+      "converter_id": "customer_service_session",
+      "business_unit_label": "日均客服会话人次",
+      "business_unit_short": "次/日",
+      "default_volume": 20000,
+      "fallback_volume": 10000,
+      "default_alpha": 0.20,
+      "core_dimension_redline": 75,
+      "capability_weights": {
+        "reasoning": 0.15,
+        "coding": 0.0,
+        "chinese_long_context": 0.25,
+        "anti_hallucination": 0.40,
+        "instruction_tool": 0.20,
+        "multimodal_ocr": 0.0
+      },
+      "default_constraints": {
+        "strict_data_residency": false,
+        "domestic_chip_required": false,
+        "required_context_k": 16,
+        "require_vision": false,
+        "max_vram_gb": null,
+        "require_ha_failover": true
+      },
+      "traffic_profile": {
+        "peak_to_valley_ratio": 6,
+        "ttft_limit_ms": 800,
+        "is_offline_batch": false,
+        "active_hours_per_day": 14,
+        "prefix_cache_hit_rate": 0.75
+      },
+      "ascend_defaults": {
+        "preferred_chip": "auto",
+        "form_factor": "auto",
+        "air_cooled_only": false,
+        "enable_pd_1to1": true,
+        "enable_dist_kv_cache": true
+      },
+      "recommended_direction": "混合弹性（基线私有/低价模型 + 峰值溢出 MaaS）"
+    },
+    {
+      "scenario_id": "enterprise_rag_office",
+      "name": "企业知识库 RAG 与公文",
+      "summary": "面向内网办公员工的知识检索问答与公文起草，强调中文流畅度与低幻觉。",
+      "converter_id": "enterprise_rag_employee_day",
+      "business_unit_label": "活跃员工人数",
+      "business_unit_short": "人",
+      "default_volume": 500,
+      "fallback_volume": 300,
+      "default_alpha": 0.45,
+      "core_dimension_redline": 78,
+      "capability_weights": {
+        "reasoning": 0.10,
+        "coding": 0.0,
+        "chinese_long_context": 0.35,
+        "anti_hallucination": 0.35,
+        "instruction_tool": 0.20,
+        "multimodal_ocr": 0.0
+      },
+      "default_constraints": {
+        "strict_data_residency": true,
+        "domestic_chip_required": true,
+        "required_context_k": 32,
+        "require_vision": false,
+        "max_vram_gb": null,
+        "require_ha_failover": false
+      },
+      "traffic_profile": {
+        "peak_to_valley_ratio": 4,
+        "ttft_limit_ms": 1500,
+        "is_offline_batch": false,
+        "active_hours_per_day": 9,
+        "prefix_cache_hit_rate": 0.70
+      },
+      "ascend_defaults": {
+        "preferred_chip": "910b_64g",
+        "form_factor": "standard_8card",
+        "air_cooled_only": true,
+        "enable_pd_1to1": false,
+        "enable_dist_kv_cache": true
+      },
+      "recommended_direction": "单机私有化中等模型（兼顾中文流畅与成本）"
+    },
+    {
+      "scenario_id": "code_assistant_debug",
+      "name": "研发代码助手与排错",
+      "summary": "面向研发团队的 IDE 补全、单测生成与复杂故障排错，默认代码不出域。",
+      "converter_id": "active_developer_day",
+      "business_unit_label": "活跃研发人数",
+      "business_unit_short": "人",
+      "default_volume": 100,
+      "fallback_volume": 50,
+      "default_alpha": 0.65,
+      "core_dimension_redline": 80,
+      "capability_weights": {
+        "reasoning": 0.30,
+        "coding": 0.55,
+        "chinese_long_context": 0.05,
+        "anti_hallucination": 0.0,
+        "instruction_tool": 0.10,
+        "multimodal_ocr": 0.0
+      },
+      "default_constraints": {
+        "strict_data_residency": true,
+        "domestic_chip_required": false,
+        "required_context_k": 64,
+        "require_vision": false,
+        "max_vram_gb": null,
+        "require_ha_failover": true
+      },
+      "traffic_profile": {
+        "peak_to_valley_ratio": 4,
+        "ttft_limit_ms": 500,
+        "is_offline_batch": false,
+        "active_hours_per_day": 10,
+        "prefix_cache_hit_rate": 0.60
+      },
+      "ascend_defaults": {
+        "preferred_chip": "auto",
+        "form_factor": "auto",
+        "air_cooled_only": false,
+        "enable_pd_1to1": true,
+        "enable_dist_kv_cache": true
+      },
+      "recommended_direction": "涉密走私有代码强模型；非涉密走前沿代码 API"
+    },
+    {
+      "scenario_id": "batch_ocr_processing",
+      "name": "批量文档/票据离线加工",
+      "summary": "海量票据、表单与非结构化文档离线清洗与 JSON 抽取，追求极致吞吐与单条成本。",
+      "converter_id": "batch_document_item",
+      "business_unit_label": "日均待加工文档/票据条数",
+      "business_unit_short": "条/日",
+      "default_volume": 100000,
+      "fallback_volume": 50000,
+      "default_alpha": 0.15,
+      "core_dimension_redline": 72,
+      "capability_weights": {
+        "reasoning": 0.05,
+        "coding": 0.0,
+        "chinese_long_context": 0.15,
+        "anti_hallucination": 0.10,
+        "instruction_tool": 0.40,
+        "multimodal_ocr": 0.30
+      },
+      "default_constraints": {
+        "strict_data_residency": false,
+        "domestic_chip_required": false,
+        "required_context_k": 16,
+        "require_vision": true,
+        "max_vram_gb": null,
+        "require_ha_failover": false
+      },
+      "traffic_profile": {
+        "peak_to_valley_ratio": 1,
+        "ttft_limit_ms": null,
+        "is_offline_batch": true,
+        "active_hours_per_day": 24,
+        "prefix_cache_hit_rate": 0.10
+      },
+      "ascend_defaults": {
+        "preferred_chip": "910b_32g",
+        "form_factor": "standard_8card",
+        "air_cooled_only": true,
+        "enable_pd_1to1": false,
+        "enable_dist_kv_cache": false
+      },
+      "recommended_direction": "高吞吐私有轻量模型，或外部 Batch 折扣 API"
+    },
+    {
+      "scenario_id": "complex_agent_strategy",
+      "name": "复杂 Agent 与战略分析",
+      "summary": "低频长尾的高复杂度多步工具规划与深度研究任务，优先前沿旗舰避免买卡闲置。",
+      "converter_id": "strategic_agent_task",
+      "business_unit_label": "日均复杂分析任务数",
+      "business_unit_short": "次/日",
+      "default_volume": 50,
+      "fallback_volume": 30,
+      "default_alpha": 0.90,
+      "core_dimension_redline": 85,
+      "capability_weights": {
+        "reasoning": 0.45,
+        "coding": 0.0,
+        "chinese_long_context": 0.20,
+        "anti_hallucination": 0.0,
+        "instruction_tool": 0.35,
+        "multimodal_ocr": 0.0
+      },
+      "default_constraints": {
+        "strict_data_residency": false,
+        "domestic_chip_required": false,
+        "required_context_k": 128,
+        "require_vision": false,
+        "max_vram_gb": null,
+        "require_ha_failover": false
+      },
+      "traffic_profile": {
+        "peak_to_valley_ratio": 5,
+        "ttft_limit_ms": 8000,
+        "is_offline_batch": false,
+        "active_hours_per_day": 8,
+        "prefix_cache_hit_rate": 0.65
+      },
+      "ascend_defaults": {
+        "preferred_chip": "auto",
+        "form_factor": "auto",
+        "air_cooled_only": false,
+        "enable_pd_1to1": false,
+        "enable_dist_kv_cache": true
+      },
+      "recommended_direction": "纯外部旗舰推理 MaaS API（避免买卡闲置）"
+    }
+  ]
+}

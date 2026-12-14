@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.0.0",
+  "updated_at": "2026-12-14",
+  "pd_disaggregation_ratio": "1:1",
+  "estimation_disclaimer": "表中显存与介质严格按主流商用 SKU 锁定；通信效率、1:1 PD 分离与分布式 KV Cache 增益系数为 MVP 初始经验基线，支持基于客户真机压测结果热更新。",
+  "skus": [
+    {
+      "chip_id": "910b_32g",
+      "chip_family": "910b",
+      "display_name": "Ascend 910B (32GB HBM)",
+      "vram_gb": 32,
+      "memory_type": "HBM",
+      "cards_per_node": 8,
+      "mem_bandwidth_tbps": 0.8,
+      "fp8_tflops": null,
+      "fp16_tflops": 280,
+      "supported_quantizations": ["FP16", "BF16", "INT8"],
+      "supported_form_factors": ["standard_8card"],
+      "interconnect_type": "HCCS_RoCE",
+      "comm_efficiency_factor": {
+        "standard_8card": 0.68,
+        "superpod_air": null,
+        "superpod_liquid": null
+      },
+      "pd_1to1_gain_factor": {
+        "standard_8card": 1.15,
+        "superpod_air": null,
+        "superpod_liquid": null
+      },
+      "pd_role": "homogeneous",
+      "pd_partner_chip_id": null,
+      "dist_kv_gain_cap": 1.25,
+      "base_tokens_per_sec_70b_equiv": 18,
+      "unit_price_est_cny": 85000,
+      "monthly_amortized_ops_cny": 3200,
+      "tdp_w": 350,
+      "positioning": "7B–14B 轻量推理、低成本部门级与边缘部署（单机 8 卡 256GB HBM）"
+    },
+    {
+      "chip_id": "910b_64g",
+      "chip_family": "910b",
+      "display_name": "Ascend 910B (64GB HBM)",
+      "vram_gb": 64,
+      "memory_type": "HBM",
+      "cards_per_node": 8,
+      "mem_bandwidth_tbps": 1.6,
+      "fp8_tflops": null,
+      "fp16_tflops": 320,
+      "supported_quantizations": ["FP16", "BF16", "INT8"],
+      "supported_form_factors": ["standard_8card"],
+      "interconnect_type": "HCCS_RoCE",
+      "comm_efficiency_factor": {
+        "standard_8card": 0.70,
+        "superpod_air": null,
+        "superpod_liquid": null
+      },
+      "pd_1to1_gain_factor": {
+        "standard_8card": 1.18,
+        "superpod_air": null,
+        "superpod_liquid": null
+      },
+      "pd_role": "homogeneous",
+      "pd_partner_chip_id": null,
+      "dist_kv_gain_cap": 1.30,
+      "base_tokens_per_sec_70b_equiv": 26,
+      "unit_price_est_cny": 125000,
+      "monthly_amortized_ops_cny": 4500,
+      "tdp_w": 400,
+      "positioning": "32B–72B 中等模型单机主力、常规企业 RAG/公文（单机 8 卡 512GB HBM）"
+    },
+    {
+      "chip_id": "910c_64g",
+      "chip_family": "910c",
+      "display_name": "Ascend 910C (64GB HBM)",
+      "vram_gb": 64,
+      "memory_type": "HBM",
+      "cards_per_node": 8,
+      "mem_bandwidth_tbps": 1.8,
+      "fp8_tflops": null,
+      "fp16_tflops": 400,
+      "supported_quantizations": ["FP16", "BF16", "INT8"],
+      "supported_form_factors": ["standard_8card", "superpod_liquid"],
+      "interconnect_type": "UB_LingQu",
+      "comm_efficiency_factor": {
+        "standard_8card": 0.72,
+        "superpod_air": null,
+        "superpod_liquid": 0.90
+      },
+      "pd_1to1_gain_factor": {
+        "standard_8card": 1.20,
+        "superpod_air": null,
+        "superpod_liquid": 1.38
+      },
+      "pd_role": "homogeneous",
+      "pd_partner_chip_id": null,
+      "dist_kv_gain_cap": 1.45,
+      "base_tokens_per_sec_70b_equiv": 38,
+      "unit_price_est_cny": 155000,
+      "monthly_amortized_ops_cny": 5600,
+      "tdp_w": 450,
+      "positioning": "昇腾主力商用卡，大参数模型高并发推理与多模型混部（支持普通形态及 Atlas 900 A3 液冷超节点）"
+    },
+    {
+      "chip_id": "950pr_84g_ddr5",
+      "chip_family": "950pr",
+      "display_name": "Ascend 950PR (84GB DDR5)",
+      "vram_gb": 84,
+      "memory_type": "DDR5",
+      "cards_per_node": 8,
+      "mem_bandwidth_tbps": 1.6,
+      "fp8_tflops": 1000,
+      "fp16_tflops": 500,
+      "supported_quantizations": ["MXFP4", "FP8", "HiF8", "INT8", "FP16"],
+      "supported_form_factors": ["standard_8card", "superpod_air", "superpod_liquid"],
+      "interconnect_type": "UB_LingQu",
+      "comm_efficiency_factor": {
+        "standard_8card": 0.75,
+        "superpod_air": 0.92,
+        "superpod_liquid": 0.92
+      },
+      "pd_1to1_gain_factor": {
+        "standard_8card": 1.25,
+        "superpod_air": 1.48,
+        "superpod_liquid": 1.48
+      },
+      "pd_role": "prefill_specialized",
+      "pd_partner_chip_id": "950dt_96g_hbm",
+      "dist_kv_gain_cap": 1.50,
+      "base_tokens_per_sec_70b_equiv": 52,
+      "unit_price_est_cny": 145000,
+      "monthly_amortized_ops_cny": 5200,
+      "tdp_w": 450,
+      "positioning": "Prefill 算力特化型（84GB DDR5 成本优化），灵衢 2.0 互联，与 950DT 组成异构 1:1 黄金配比"
+    },
+    {
+      "chip_id": "950dt_96g_hbm",
+      "chip_family": "950dt",
+      "display_name": "Ascend 950DT (96GB HBM)",
+      "vram_gb": 96,
+      "memory_type": "HBM",
+      "cards_per_node": 8,
+      "mem_bandwidth_tbps": 4.0,
+      "fp8_tflops": 1000,
+      "fp16_tflops": 500,
+      "supported_quantizations": ["MXFP4", "FP8", "HiF8", "INT8", "FP16"],
+      "supported_form_factors": ["standard_8card", "superpod_air", "superpod_liquid"],
+      "interconnect_type": "UB_LingQu",
+      "comm_efficiency_factor": {
+        "standard_8card": 0.75,
+        "superpod_air": 0.94,
+        "superpod_liquid": 0.94
+      },
+      "pd_1to1_gain_factor": {
+        "standard_8card": 1.25,
+        "superpod_air": 1.48,
+        "superpod_liquid": 1.48
+      },
+      "pd_role": "decode_specialized",
+      "pd_partner_chip_id": "950pr_84g_ddr5",
+      "dist_kv_gain_cap": 1.60,
+      "base_tokens_per_sec_70b_equiv": 72,
+      "unit_price_est_cny": 210000,
+      "monthly_amortized_ops_cny": 7400,
+      "tdp_w": 550,
+      "positioning": "Decode 与训练特化型（96GB HBM / 4.0 TB/s 高带宽），支持风冷超节点 Atlas 850E 及液冷 Atlas 950 SuperPoD"
+    }
+  ]
+}
