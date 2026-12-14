@@ -27,25 +27,25 @@
 }
 
 :root {
-  --background: oklch(0.99 0.002 247.8);
-  --foreground: oklch(0.145 0.015 256.8);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0.015 256.8);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0.015 256.8);
-  --primary: oklch(0.24 0.04 256.8);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.96 0.006 256.8);
-  --secondary-foreground: oklch(0.24 0.04 256.8);
-  --muted: oklch(0.96 0.006 256.8);
-  --muted-foreground: oklch(0.5 0.02 256.8);
-  --accent: oklch(0.95 0.012 250);
-  --accent-foreground: oklch(0.24 0.04 256.8);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --border: oklch(0.91 0.008 256.8);
-  --input: oklch(0.91 0.008 256.8);
-  --ring: oklch(0.48 0.14 252);
+  --background: #f6f8fb;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f294d;
+  --primary-foreground: #f8fafc;
+  --secondary: #eef2f7;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #e8f0fe;
+  --accent-foreground: #0f294d;
+  --destructive: #be123c;
+  --destructive-foreground: #ffffff;
+  --border: #dfe5ef;
+  --input: #cbd5e1;
+  --ring: #1d4ed8;
   --radius: 0.625rem;
 }
 
@@ -53,7 +53,94 @@
   * {
     @apply border-border;
   }
+  html {
+    font-family:
+      "Inter",
+      "PingFang SC",
+      "Hiragino Sans GB",
+      "Microsoft YaHei",
+      system-ui,
+      -apple-system,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 自定义范围滑块样式 */
+input[type="range"].workbench-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  background: #dbe3ef;
+  outline: none;
+}
+
+input[type="range"].workbench-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #0f294d;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+input[type="range"].workbench-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.08);
+  background: #1d4ed8;
+}
+
+input[type="range"].workbench-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #0f294d;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+  cursor: pointer;
+}
+
+/* 浏览器打印 PDF 建议书专用样式 */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 11pt;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-full-width {
+    width: 100% !important;
+    max-width: none !important;
+    grid-column: 1 / -1 !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

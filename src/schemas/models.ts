@@ -5,7 +5,7 @@ import {
   IsoDateSchema,
   NullableScoreSchema,
   QuantizationSchema,
-} from "./common";
+} from "./common.ts";
 
 export const BenchmarksSchema = z.object({
   reasoning: NullableScoreSchema,

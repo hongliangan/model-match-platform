@@ -1,0 +1,699 @@
+import { Cpu, SlidersHorizontal, ShieldAlert, Zap } from "lucide-react";
+import {
+  CAPABILITY_DIMENSIONS,
+  CAPABILITY_DIMENSION_LABELS,
+  type CapabilityDimension,
+  type FormFactor,
+  type HardwareSku,
+  type ScenarioPreset,
+} from "@/schemas";
+import type { TranslatedTraffic, WorkloadConfig } from "@/engine";
+import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+
+export interface WorkloadControlsProps {
+  workload: WorkloadConfig;
+  scenario: ScenarioPreset;
+  traffic: TranslatedTraffic;
+  hardwareSkus: HardwareSku[];
+  expertMode: boolean;
+  onChange: (next: WorkloadConfig) => void;
+}
+
+const VOLUME_RANGES: Record<
+  string,
+  { min: number; max: number; step: number }
+> = {
+  contract_deep_review: { min: 10, max: 5000, step: 10 },
+  high_concurrency_cs: { min: 500, max: 200000, step: 500 },
+  enterprise_rag_office: { min: 20, max: 10000, step: 20 },
+  code_assistant_debug: { min: 10, max: 2000, step: 10 },
+  batch_ocr_processing: { min: 1000, max: 500000, step: 1000 },
+  complex_agent_strategy: { min: 5, max: 1000, step: 5 },
+};
+
+export function WorkloadControls({
+  workload,
+  scenario,
+  traffic,
+  hardwareSkus,
+  expertMode,
+  onChange,
+}: WorkloadControlsProps) {
+  const range = VOLUME_RANGES[workload.scenario_id] ?? {
+    min: 10,
+    max: 10000,
+    step: 10,
+  };
+
+  const alphaLabel =
+    workload.alpha <= 0.3
+      ? "极致省钱优先"
+      : workload.alpha >= 0.7
+        ? "极致效果优先"
+        : "五维均衡推荐";
+
+  const updateConstraints = (
+    patch: Partial<WorkloadConfig["constraints"]>,
+  ) => {
+    onChange({
+      ...workload,
+      constraints: { ...workload.constraints, ...patch },
+    });
+  };
+
+  const updateTraffic = (patch: Partial<WorkloadConfig["traffic"]>) => {
+    onChange({
+      ...workload,
+      traffic: { ...workload.traffic, ...patch },
+    });
+  };
+
+  const updateAscend = (patch: Partial<WorkloadConfig["ascend"]>) => {
+    onChange({
+      ...workload,
+      ascend: { ...workload.ascend, ...patch },
+    });
+  };
+
+  const handleWeightSlider = (dim: CapabilityDimension, pct: number) => {
+    const clampedPct = Math.max(0, Math.min(100, pct));
+    const nextWeights = { ...workload.capability_weights };
+    const newVal = clampedPct / 100;
+    const otherDims = CAPABILITY_DIMENSIONS.filter((d) => d !== dim);
+    const otherSum = otherDims.reduce((acc, d) => acc + nextWeights[d], 0);
+    const remaining = Math.max(0, 1 - newVal);
+
+    nextWeights[dim] = newVal;
+    if (otherSum > 1e-6) {
+      for (const d of otherDims) {
+        nextWeights[d] = (nextWeights[d] / otherSum) * remaining;
+      }
+    } else if (otherDims.length > 0) {
+      const share = remaining / otherDims.length;
+      for (const d of otherDims) {
+        nextWeights[d] = share;
+      }
+    }
+
+    onChange({ ...workload, capability_weights: nextWeights });
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* 2. 业务语言翻译器 */}
+      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-900">
+            2. 业务负载规模（业务语言翻译器）
+          </h2>
+          <label
+            htmlFor="volume-uncertain-toggle"
+            className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-600"
+          >
+            <input
+              id="volume-uncertain-toggle"
+              type="checkbox"
+              checked={workload.volume_uncertain}
+              onChange={(e) =>
+                onChange({ ...workload, volume_uncertain: e.target.checked })
+              }
+              className="h-3.5 w-3.5 rounded border-slate-300 accent-primary"
+            />
+            暂不清楚
+          </label>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <label
+              htmlFor="business-volume-input"
+              className="text-xs font-medium text-slate-700"
+            >
+              {scenario.business_unit_label}
+            </label>
+            <div className="flex items-center gap-1.5">
+              <input
+                id="business-volume-input"
+                type="number"
+                min={1}
+                disabled={workload.volume_uncertain}
+                value={
+                  workload.volume_uncertain
+                    ? traffic.effective_volume
+                    : workload.business_volume
+                }
+                onChange={(e) => {
+                  const val = Math.max(1, Number(e.target.value) || 1);
+                  onChange({ ...workload, business_volume: val });
+                }}
+                className="w-24 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-right text-sm font-semibold tabular-nums text-slate-900 focus:border-primary focus:bg-white focus:outline-none disabled:opacity-60"
+              />
+              <span className="text-xs text-slate-500">
+                {scenario.business_unit_short}
+              </span>
+            </div>
+          </div>
+
+          <input
+            id="business-volume-slider"
+            type="range"
+            min={range.min}
+            max={range.max}
+            step={range.step}
+            disabled={workload.volume_uncertain}
+            value={Math.min(
+              range.max,
+              Math.max(range.min, traffic.effective_volume),
+            )}
+            onChange={(e) =>
+              onChange({
+                ...workload,
+                business_volume: Number(e.target.value),
+              })
+            }
+            className="workbench-slider w-full disabled:opacity-40"
+          />
+
+          <div className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px]">
+            <div>
+              <div className="text-slate-500">折合月总流量</div>
+              <div className="font-semibold tabular-nums text-slate-900">
+                {traffic.monthly_millions_tokens.toFixed(1)}M Tok
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-500">预估峰值 QPS</div>
+              <div className="font-semibold tabular-nums text-slate-900">
+                {traffic.peak_qps.toFixed(2)} req/s
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-500">预估峰值并发</div>
+              <div className="font-semibold tabular-nums text-slate-900">
+                {traffic.estimated_peak_concurrency} 路
+              </div>
+            </div>
+          </div>
+
+          {workload.volume_uncertain && (
+            <p className="rounded-md bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
+              已启用保守兜底：套用行业中位值（{traffic.effective_volume.toLocaleString("zh-CN")}{" "}
+              {scenario.business_unit_short}，峰谷比 3:1），结果中已标注估算口径。
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* 3. 五维策略偏好与合规红线 */}
+      <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex items-center gap-1.5">
+          <ShieldAlert className="h-4 w-4 text-primary" />
+          <h2 className="text-sm font-semibold text-slate-900">
+            3. 五维策略偏好与硬约束闸门
+          </h2>
+        </div>
+
+        {/* 偏好滑块 */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <label htmlFor="alpha-slider" className="font-medium text-slate-700">
+              效果与成本平衡偏好
+            </label>
+            <span className="rounded bg-primary/10 px-2 py-0.5 font-semibold tabular-nums text-primary">
+              {alphaLabel}（{Math.round(workload.alpha * 100)}）
+            </span>
+          </div>
+          <input
+            id="alpha-slider"
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={Math.round(workload.alpha * 100)}
+            onChange={(e) =>
+              onChange({ ...workload, alpha: Number(e.target.value) / 100 })
+            }
+            className="workbench-slider w-full"
+          />
+          <div className="flex justify-between text-[11px] text-slate-500">
+            <span>极致省钱 (0)</span>
+            <span>均衡推荐 (50)</span>
+            <span>极致效果 (100)</span>
+          </div>
+        </div>
+
+        {/* 约束开关 */}
+        <div className="divide-y divide-slate-100 rounded-lg border border-slate-100 bg-slate-50/60 px-3">
+          <div className="flex items-center justify-between py-2.5">
+            <div>
+              <label
+                htmlFor="switch-strict-residency"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                数据严格不出域（涉密强制私有化）
+              </label>
+              <span className="text-[11px] text-slate-500">
+                开启后一票否决所有闭源外部 API，禁止溢出至 MaaS
+              </span>
+            </div>
+            <Switch
+              id="switch-strict-residency"
+              checked={workload.constraints.strict_data_residency}
+              onCheckedChange={(checked) =>
+                updateConstraints({ strict_data_residency: checked })
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between py-2.5">
+            <div>
+              <label
+                htmlFor="switch-domestic-chip"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                要求国产算力 / 信创适配
+              </label>
+              <span className="text-[11px] text-slate-500">
+                淘汰无成熟国产算力推理适配的海外闭源模型
+              </span>
+            </div>
+            <Switch
+              id="switch-domestic-chip"
+              checked={workload.constraints.domestic_chip_required}
+              onCheckedChange={(checked) =>
+                updateConstraints({ domestic_chip_required: checked })
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between py-2.5">
+            <div>
+              <label
+                htmlFor="switch-ha-failover"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                核心生产链路需主备容灾
+              </label>
+              <span className="text-[11px] text-slate-500">
+                不容忍高峰限流（429），自动生成跨厂商/多副本兜底
+              </span>
+            </div>
+            <Switch
+              id="switch-ha-failover"
+              checked={workload.constraints.require_ha_failover}
+              onCheckedChange={(checked) =>
+                updateConstraints({ require_ha_failover: checked })
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between py-2.5">
+            <div>
+              <label
+                htmlFor="switch-require-vision"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                必须原生看图 / 票据 OCR
+              </label>
+              <span className="text-[11px] text-slate-500">
+                仅保留支持视觉多模态输入的候选模型
+              </span>
+            </div>
+            <Switch
+              id="switch-require-vision"
+              checked={workload.constraints.require_vision}
+              onCheckedChange={(checked) =>
+                updateConstraints({ require_vision: checked })
+              }
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 4. 国产化昇腾算力与推理加速配置面板 */}
+      <section className="space-y-3.5 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-1.5">
+            <Cpu className="h-4 w-4 text-emerald-700" />
+            <h2 className="text-sm font-semibold text-slate-900">
+              4. 国产化昇腾算力与加速特性
+            </h2>
+          </div>
+          <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+            5 商用 SKU · 1:1 PD
+          </span>
+        </div>
+
+        {/* 芯片 SKU 偏好 */}
+        <div className="space-y-1">
+          <label
+            htmlFor="ascend-chip-select"
+            className="block text-xs font-medium text-slate-700"
+          >
+            昇腾算力芯片偏好
+          </label>
+          <select
+            id="ascend-chip-select"
+            value={workload.ascend.preferred_chip}
+            onChange={(e) =>
+              updateAscend({
+                preferred_chip: e.target
+                  .value as WorkloadConfig["ascend"]["preferred_chip"],
+              })
+            }
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 focus:border-primary focus:bg-white focus:outline-none"
+          >
+            <option value="auto">系统自动按模型规模推荐最优 SKU</option>
+            {hardwareSkus.map((sku) => (
+              <option key={sku.chip_id} value={sku.chip_id}>
+                {sku.display_name} — {sku.vram_gb}GB {sku.memory_type}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* 部署形态与机房约束 */}
+        <div className="space-y-1">
+          <label
+            htmlFor="ascend-form-factor-select"
+            className="block text-xs font-medium text-slate-700"
+          >
+            部署形态（普通 8 卡 vs 超节点）
+          </label>
+          <select
+            id="ascend-form-factor-select"
+            value={workload.ascend.form_factor}
+            onChange={(e) =>
+              updateAscend({
+                form_factor: e.target.value as "auto" | FormFactor,
+              })
+            }
+            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 focus:border-primary focus:bg-white focus:outline-none"
+          >
+            <option value="auto">系统自动判定（普通 / 风冷超节点 / 液冷超节点）</option>
+            <option value="standard_8card">普通 8 卡服务器（机内 HCCS + 跨机 RoCE）</option>
+            <option value="superpod_air">风冷超节点（Atlas 850E，无需液冷改造）</option>
+            <option value="superpod_liquid">液冷整机柜超节点（Atlas 900 A3 / 950 SuperPoD）</option>
+          </select>
+        </div>
+
+        {/* 机房与推理加速特性开关 */}
+        <div className="divide-y divide-slate-100 rounded-lg border border-slate-100 bg-slate-50/60 px-3">
+          <div className="flex items-center justify-between py-2.5">
+            <div>
+              <label
+                htmlFor="switch-air-cooled"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                机房无液冷改造条件（仅限风冷）
+              </label>
+              <span className="text-[11px] text-slate-500">
+                优先风冷超节点（Atlas 850E）或普通风冷服务器
+              </span>
+            </div>
+            <Switch
+              id="switch-air-cooled"
+              checked={workload.ascend.air_cooled_only}
+              onCheckedChange={(checked) =>
+                updateAscend({ air_cooled_only: checked })
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between py-2.5">
+            <div>
+              <label
+                htmlFor="switch-pd-1to1"
+                className="flex items-center gap-1 text-xs font-semibold text-slate-800"
+              >
+                <Zap className="h-3.5 w-3.5 text-amber-600" />
+                启用 PD 分离（固定 1:1 配比）
+              </label>
+              <span className="text-[11px] text-slate-500">
+                950 系列自动启用 950PR+950DT 异构 1:1 黄金配比
+              </span>
+            </div>
+            <Switch
+              id="switch-pd-1to1"
+              checked={workload.ascend.enable_pd_1to1}
+              onCheckedChange={(checked) =>
+                updateAscend({ enable_pd_1to1: checked })
+              }
+            />
+          </div>
+
+          <div className="flex items-center justify-between py-2.5">
+            <div>
+              <label
+                htmlFor="switch-dist-kv"
+                className="block text-xs font-semibold text-slate-800"
+              >
+                启用分布式 KV Cache（Prefix Caching）
+              </label>
+              <span className="text-[11px] text-slate-500">
+                长文与多轮 RAG 显著削减首字延迟 TTFT 与 HBM 占用
+              </span>
+            </div>
+            <Switch
+              id="switch-dist-kv"
+              checked={workload.ascend.enable_dist_kv_cache}
+              onCheckedChange={(checked) =>
+                updateAscend({ enable_dist_kv_cache: checked })
+              }
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 5. 专家参数模式（按需展开） */}
+      {expertMode && (
+        <section
+          id="expert-mode-panel"
+          className="space-y-4 rounded-xl border border-blue-200 bg-blue-50/30 p-4"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <SlidersHorizontal className="h-4 w-4 text-blue-700" />
+              <h2 className="text-sm font-semibold text-slate-900">
+                专家参数精调（6 维权重 · 红线 · 显存预算）
+              </h2>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                onChange({
+                  ...workload,
+                  capability_weights: { ...scenario.capability_weights },
+                  core_dimension_redline: scenario.core_dimension_redline,
+                  constraints: { ...scenario.default_constraints },
+                  traffic: { ...scenario.traffic_profile },
+                })
+              }
+            >
+              重置默认
+            </Button>
+          </div>
+
+          {/* 6 维权重滑块 */}
+          <div className="space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700">
+              6 维能力权重（拖动自动保持总和 100%）
+            </div>
+            {CAPABILITY_DIMENSIONS.map((dim) => {
+              const pct = Math.round(workload.capability_weights[dim] * 100);
+              return (
+                <div key={dim} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-700">
+                      {CAPABILITY_DIMENSION_LABELS[dim]}
+                      {pct >= 25 && (
+                        <span className="ml-1 rounded bg-rose-50 px-1 text-[10px] font-medium text-rose-700">
+                          核心红线维
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-semibold tabular-nums text-slate-900">
+                      {pct}%
+                    </span>
+                  </div>
+                  <input
+                    id={`weight-slider-${dim}`}
+                    type="range"
+                    min={0}
+                    max={80}
+                    step={5}
+                    value={pct}
+                    onChange={(e) =>
+                      handleWeightSlider(dim, Number(e.target.value))
+                    }
+                    className="workbench-slider w-full"
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 关键数值参数 */}
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div className="space-y-1">
+              <label
+                htmlFor="expert-redline"
+                className="block text-[11px] font-medium text-slate-700"
+              >
+                核心维度及格红线（分）
+              </label>
+              <input
+                id="expert-redline"
+                type="number"
+                min={0}
+                max={95}
+                value={workload.core_dimension_redline}
+                onChange={(e) =>
+                  onChange({
+                    ...workload,
+                    core_dimension_redline: Math.max(
+                      0,
+                      Math.min(95, Number(e.target.value) || 0),
+                    ),
+                  })
+                }
+                className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="expert-context-k"
+                className="block text-[11px] font-medium text-slate-700"
+              >
+                上下文窗口底线（K）
+              </label>
+              <select
+                id="expert-context-k"
+                value={workload.constraints.required_context_k}
+                onChange={(e) =>
+                  updateConstraints({
+                    required_context_k: Number(e.target.value),
+                  })
+                }
+                className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+              >
+                <option value={8}>8K</option>
+                <option value={16}>16K</option>
+                <option value={32}>32K</option>
+                <option value={64}>64K</option>
+                <option value={128}>128K</option>
+                <option value={256}>256K</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="expert-peak-ratio"
+                className="block text-[11px] font-medium text-slate-700"
+              >
+                潮汐峰谷比（N:1）
+              </label>
+              <input
+                id="expert-peak-ratio"
+                type="number"
+                min={1}
+                max={15}
+                step={0.5}
+                value={workload.traffic.peak_to_valley_ratio}
+                onChange={(e) =>
+                  updateTraffic({
+                    peak_to_valley_ratio: Math.max(
+                      1,
+                      Math.min(15, Number(e.target.value) || 1),
+                    ),
+                  })
+                }
+                className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="expert-ttft-limit"
+                className="block text-[11px] font-medium text-slate-700"
+              >
+                TTFT 底线（ms，留空=离线）
+              </label>
+              <input
+                id="expert-ttft-limit"
+                type="number"
+                min={200}
+                max={20000}
+                step={100}
+                placeholder="无实时要求"
+                value={workload.traffic.ttft_limit_ms ?? ""}
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  updateTraffic({
+                    ttft_limit_ms: v === "" ? null : Math.max(200, Number(v)),
+                    is_offline_batch: v === "",
+                  });
+                }}
+                className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="expert-max-vram"
+                className="block text-[11px] font-medium text-slate-700"
+              >
+                私有显存上限（GB，留空不限）
+              </label>
+              <input
+                id="expert-max-vram"
+                type="number"
+                min={16}
+                max={4096}
+                step={16}
+                placeholder="不限制"
+                value={workload.constraints.max_vram_gb ?? ""}
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  updateConstraints({
+                    max_vram_gb: v === "" ? null : Math.max(16, Number(v)),
+                  });
+                }}
+                className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="expert-prefix-hit"
+                className="block text-[11px] font-medium text-slate-700"
+              >
+                KV 前缀命中率（%）
+              </label>
+              <input
+                id="expert-prefix-hit"
+                type="number"
+                min={0}
+                max={95}
+                step={5}
+                value={Math.round(workload.traffic.prefix_cache_hit_rate * 100)}
+                onChange={(e) =>
+                  updateTraffic({
+                    prefix_cache_hit_rate:
+                      Math.max(0, Math.min(95, Number(e.target.value) || 0)) /
+                      100,
+                  })
+                }
+                className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums"
+              />
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,43 @@
+name: Daily Model Price Sync
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync public MaaS prices with Zod validation
+        run: npm run sync:prices
+
+      - name: Run full contract and engine test suite
+        run: npm test
+
+      - name: Commit updated models_registry.json if changed
+        run: |
+          if git diff --quiet data/models_registry.json; then
+            echo "No pricing updates detected."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/models_registry.json
+            git commit -m "chore(data): daily sync public MaaS pricing snapshot"
+            git push
+          fi

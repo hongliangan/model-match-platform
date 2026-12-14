@@ -1,86 +1,192 @@
-import { Badge } from "@/components/ui/badge";
+import { useMemo, useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
+import { loadAllRegistries, type ScenarioPreset } from "@/schemas";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { loadAllRegistries } from "@/schemas";
+  createWorkloadFromScenario,
+  evaluateMultiWorkloads,
+  type WorkloadConfig,
+} from "@/engine";
+import { ScenarioSelector } from "@/components/workbench/ScenarioSelector";
+import { WorkloadControls } from "@/components/workbench/WorkloadControls";
+import { MultiWorkloadBar } from "@/components/workbench/MultiWorkloadBar";
+import { ExportToolbar } from "@/components/workbench/ExportToolbar";
+import { PrimaryRecommendationCard } from "@/components/workbench/PrimaryRecommendationCard";
+import { ParetoComparison } from "@/components/workbench/ParetoComparison";
+import { AscendComputePanel } from "@/components/workbench/AscendComputePanel";
+import { ChartsSection } from "@/components/workbench/ChartsSection";
+import { WhiteBoxExplanation } from "@/components/workbench/WhiteBoxExplanation";
+import { Switch } from "@/components/ui/switch";
 
-const { modelsRegistry, hardwareRegistry, scenariosPresets } =
-  loadAllRegistries();
+const registries = loadAllRegistries();
+const defaultScenario = registries.scenariosPresets.scenarios[0];
 
 export default function App() {
-  const openCount = modelsRegistry.models.filter((m) => m.is_open_weight).length;
-  const maasCount = modelsRegistry.models.length - openCount;
+  const [workloads, setWorkloads] = useState<WorkloadConfig[]>(() => [
+    createWorkloadFromScenario(defaultScenario, "wl_1"),
+  ]);
+  const [activeId, setActiveId] = useState<string>("wl_1");
+  const [expertMode, setExpertMode] = useState<boolean>(false);
+
+  const summary = useMemo(
+    () => evaluateMultiWorkloads(workloads, registries),
+    [workloads],
+  );
+
+  const activeIndex = Math.max(
+    0,
+    workloads.findIndex((w) => w.id === activeId),
+  );
+  const activeWorkload = workloads[activeIndex];
+  const activeResult = summary.results[activeIndex];
+  const activeScenario =
+    registries.scenariosPresets.scenarios.find(
+      (s) => s.scenario_id === activeWorkload.scenario_id,
+    ) ?? defaultScenario;
+
+  const handleSelectScenario = (scenario: ScenarioPreset) => {
+    setWorkloads((prev) =>
+      prev.map((wl) =>
+        wl.id === activeWorkload.id
+          ? createWorkloadFromScenario(scenario, wl.id)
+          : wl,
+      ),
+    );
+  };
+
+  const handleUpdateActiveWorkload = (next: WorkloadConfig) => {
+    setWorkloads((prev) =>
+      prev.map((wl) => (wl.id === activeWorkload.id ? next : wl)),
+    );
+  };
+
+  const handleAddSubWorkload = () => {
+    const nextIdx = workloads.length + 1;
+    // 默认选择一套互补场景（如当前为合同深审，添加批量初筛或智能客服，方便体验 L1+L3 级联组合）
+    const nextScenario =
+      registries.scenariosPresets.scenarios[
+        workloads.length % registries.scenariosPresets.scenarios.length
+      ];
+    const newId = `wl_${Date.now()}_${nextIdx}`;
+    const created = createWorkloadFromScenario(nextScenario, newId);
+    setWorkloads((prev) => [...prev, created]);
+    setActiveId(newId);
+  };
+
+  const handleRemoveSubWorkload = (id: string) => {
+    setWorkloads((prev) => {
+      if (prev.length <= 1) return prev;
+      const filtered = prev.filter((w) => w.id !== id);
+      if (id === activeId) {
+        setActiveId(filtered[0].id);
+      }
+      return filtered;
+    });
+  };
+
+  const activePrivSizing =
+    activeResult.deployment?.primary_private_candidate?.ascend_sizing ??
+    activeResult.primary?.ascend_sizing ??
+    null;
 
   return (
-    <main className="min-h-screen bg-background px-6 py-10">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <header className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge>M1 数据契约与底座就绪</Badge>
-            <Badge variant="secondary">纯前端无状态架构</Badge>
-            <Badge variant="outline">
-              数据快照 {modelsRegistry.updated_at}
-            </Badge>
+    <div className="min-h-screen bg-background text-foreground">
+      {/* 顶部工作台导航栏 */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-xs">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="space-y-0.5">
+            <h1 className="text-base font-bold tracking-tight text-slate-950 sm:text-lg">
+              企业级混合大模型与算力按需匹配决策平台
+            </h1>
+            <p className="text-xs text-slate-500">
+              白盒选型工作台 · 15 标杆模型 · 5 昇腾商用 SKU（含 950PR/950DT 1:1 PD 分离与分布式 KV Cache）
+            </p>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            企业级混合大模型与算力按需匹配决策平台
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Zod 强类型校验已全部通过，等待确认后进入 M2 核心决策引擎开发。
-          </p>
-        </header>
 
-        <section className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <CardHeader>
-              <CardTitle>模型注册表</CardTitle>
-              <CardDescription>data/models_registry.json</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <p className="text-2xl font-bold">
-                {modelsRegistry.models.length} 个标杆模型
-              </p>
-              <p className="text-muted-foreground">
-                开源私有化 {openCount} 个 · 外部 MaaS API {maasCount} 个
-              </p>
-            </CardContent>
-          </Card>
+          <div className="no-print flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
+              <label
+                htmlFor="expert-mode-switch"
+                className="cursor-pointer text-xs font-medium text-slate-700"
+              >
+                专家参数模式
+              </label>
+              <Switch
+                id="expert-mode-switch"
+                checked={expertMode}
+                onCheckedChange={setExpertMode}
+              />
+            </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>昇腾算力 SKU</CardTitle>
-              <CardDescription>data/hardware_registry.json</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <p className="text-2xl font-bold">
-                {hardwareRegistry.skus.length} 个商用 SKU
-              </p>
-              <p className="text-muted-foreground">
-                PD 分离锁定 {hardwareRegistry.pd_disaggregation_ratio} 配比
-              </p>
-            </CardContent>
-          </Card>
+            <ExportToolbar summary={summary} registries={registries} />
+          </div>
+        </div>
+      </header>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>行业蓝图模板</CardTitle>
-              <CardDescription>data/scenarios_presets.json</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <p className="text-2xl font-bold">
-                {scenariosPresets.scenarios.length} 套行业场景
-              </p>
-              <p className="text-muted-foreground">
-                内置 {scenariosPresets.business_converters.length} 项业务量换算器
-              </p>
-            </CardContent>
-          </Card>
-        </section>
-      </div>
-    </main>
+      {/* 主体：多子环节栏 + 左右响应式双栏工作台 */}
+      <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6">
+        <MultiWorkloadBar
+          workloads={workloads}
+          activeId={activeWorkload.id}
+          summary={summary}
+          onSelect={setActiveId}
+          onAdd={handleAddSubWorkload}
+          onRemove={handleRemoveSubWorkload}
+        />
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* 左侧：场景蓝图库与业务负载配置区（桌面端 5 列） */}
+          <aside className="no-print space-y-5 lg:col-span-5 xl:col-span-4">
+            <ScenarioSelector
+              scenarios={registries.scenariosPresets.scenarios}
+              activeScenarioId={activeWorkload.scenario_id}
+              onSelect={handleSelectScenario}
+            />
+
+            <WorkloadControls
+              workload={activeWorkload}
+              scenario={activeScenario}
+              traffic={activeResult.traffic}
+              hardwareSkus={registries.hardwareRegistry.skus}
+              expertMode={expertMode}
+              onChange={handleUpdateActiveWorkload}
+            />
+          </aside>
+
+          {/* 右侧：实时联动白盒推荐与报告区（桌面端 7 列） */}
+          <div className="print-full-width space-y-5 lg:col-span-7 xl:col-span-8">
+            <PrimaryRecommendationCard result={activeResult} />
+
+            {activeResult.primary && activeResult.deployment && (
+              <>
+                <ParetoComparison
+                  primary={activeResult.primary}
+                  alternatives={activeResult.pareto_alternatives}
+                />
+
+                {activePrivSizing &&
+                  activeResult.deployment.mode !== "pure_maas" && (
+                    <AscendComputePanel
+                      sizing={activePrivSizing}
+                      modelName={
+                        (
+                          activeResult.deployment.primary_private_candidate ??
+                          activeResult.primary
+                        ).model.display_name
+                      }
+                    />
+                  )}
+
+                <ChartsSection result={activeResult} />
+
+                {activeResult.explanation && (
+                  <WhiteBoxExplanation explanation={activeResult.explanation} />
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
   );
 }
