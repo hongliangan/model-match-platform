@@ -78,6 +78,16 @@
       "calls_per_unit": 8,
       "typical_io_ratio_label": "5:1",
       "notes": "含多步推理规划、工具调用与跨文档长文综合"
+    },
+    {
+      "converter_id": "high_freq_ai_coding_dev_day",
+      "label": "1 名高频 AI Coding 工程师 / 日（Agentic 多文件编程）",
+      "unit_name": "人",
+      "input_tokens_per_unit": 1200000,
+      "output_tokens_per_unit": 180000,
+      "calls_per_unit": 240,
+      "typical_io_ratio_label": "约 7:1",
+      "notes": "按高频 Agentic 编程（代码库多文件重构、单测生成与高前缀缓存复用）估算"
     }
   ],
   "scenarios": [
@@ -338,6 +348,49 @@
         "enable_dist_kv_cache": true
       },
       "recommended_direction": "纯外部旗舰推理 MaaS API（避免买卡闲置）"
+    },
+    {
+      "scenario_id": "high_freq_ai_coding",
+      "name": "高频 AI Coding（Agentic 研发）",
+      "summary": "高频多文件重构、架构生成与端到端 Agentic 编程，对顶级代码旗舰模型有极强刚需。",
+      "converter_id": "high_freq_ai_coding_dev_day",
+      "business_unit_label": "高频 AI Coding 工程师人数",
+      "business_unit_short": "人",
+      "default_volume": 50,
+      "fallback_volume": 30,
+      "default_alpha": 0.95,
+      "core_dimension_redline": 92,
+      "capability_weights": {
+        "reasoning": 0.25,
+        "coding": 0.55,
+        "chinese_long_context": 0.05,
+        "anti_hallucination": 0.0,
+        "instruction_tool": 0.15,
+        "multimodal_ocr": 0.0
+      },
+      "default_constraints": {
+        "strict_data_residency": false,
+        "domestic_chip_required": false,
+        "required_context_k": 128,
+        "require_vision": false,
+        "max_vram_gb": null,
+        "require_ha_failover": true
+      },
+      "traffic_profile": {
+        "peak_to_valley_ratio": 4,
+        "ttft_limit_ms": 1200,
+        "is_offline_batch": false,
+        "active_hours_per_day": 10,
+        "prefix_cache_hit_rate": 0.80
+      },
+      "ascend_defaults": {
+        "preferred_chip": "auto",
+        "form_factor": "auto",
+        "air_cooled_only": false,
+        "enable_pd_1to1": true,
+        "enable_dist_kv_cache": true
+      },
+      "recommended_direction": "顶级旗舰代码模型主推（Claude / GPT-5 / DeepSeek 满血）；高频高吞吐可走混合弹性路由或涉密私有 950 超节点"
     }
   ]
 }

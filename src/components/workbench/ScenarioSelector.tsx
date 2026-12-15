@@ -1,4 +1,12 @@
-import { ShieldCheck, Sparkles, Waves, Layers, Code2, Cpu } from "lucide-react";
+import {
+  ShieldCheck,
+  Sparkles,
+  Waves,
+  Layers,
+  Code2,
+  Cpu,
+  Terminal,
+} from "lucide-react";
 import type { ScenarioPreset } from "@/schemas";
 import { cn } from "@/lib/utils";
 
@@ -9,6 +17,7 @@ const SCENARIO_ICONS: Record<string, typeof ShieldCheck> = {
   code_assistant_debug: Code2,
   batch_ocr_processing: Cpu,
   complex_agent_strategy: Sparkles,
+  high_freq_ai_coding: Terminal,
 };
 
 export interface ScenarioSelectorProps {
@@ -67,6 +76,11 @@ export function ScenarioSelector({
                 {sc.summary}
               </p>
               <div className="mt-2 flex flex-wrap gap-1">
+                {sc.core_dimension_redline >= 90 && (
+                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                    顶级旗舰红线 {sc.core_dimension_redline}+
+                  </span>
+                )}
                 {sc.default_constraints.strict_data_residency && (
                   <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
                     数据不出域

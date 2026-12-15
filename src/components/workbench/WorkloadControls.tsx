@@ -30,6 +30,7 @@ const VOLUME_RANGES: Record<
   code_assistant_debug: { min: 10, max: 2000, step: 10 },
   batch_ocr_processing: { min: 1000, max: 500000, step: 1000 },
   complex_agent_strategy: { min: 5, max: 1000, step: 5 },
+  high_freq_ai_coding: { min: 5, max: 1000, step: 5 },
 };
 
 export function WorkloadControls({

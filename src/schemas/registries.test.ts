@@ -17,7 +17,7 @@ describe("M1 数据契约与 Zod 校验器", () => {
     const registries = loadAllRegistries();
     expect(registries.modelsRegistry.models).toHaveLength(15);
     expect(registries.hardwareRegistry.skus).toHaveLength(5);
-    expect(registries.scenariosPresets.scenarios).toHaveLength(6);
+    expect(registries.scenariosPresets.scenarios).toHaveLength(7);
   });
 
   describe("models_registry.json（15 个标杆模型）", () => {
@@ -111,10 +111,10 @@ describe("M1 数据契约与 Zod 校验器", () => {
     });
   });
 
-  describe("scenarios_presets.json（6 套行业场景与换算字典）", () => {
-    it("6 套场景权重之和均严格等于 1.0 且换算器引用合法", () => {
+  describe("scenarios_presets.json（7 套行业场景与换算字典）", () => {
+    it("7 套场景权重之和均严格等于 1.0 且换算器引用合法", () => {
       const presets = loadScenariosPresets();
-      expect(presets.scenarios).toHaveLength(6);
+      expect(presets.scenarios).toHaveLength(7);
 
       for (const sc of presets.scenarios) {
         const weightSum = CAPABILITY_DIMENSIONS.reduce(
