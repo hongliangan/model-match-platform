@@ -213,6 +213,20 @@ export function AscendComputePanel({
                 }}
               />
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 text-[11px] tabular-nums ring-1 ring-slate-200/70">
+              <span>
+                预估单字 TPOT：
+                <strong className="text-slate-900">
+                  {sizing.estimated_tpot_ms.toFixed(1)}ms/tok
+                </strong>
+              </span>
+              <span>
+                预估总耗时 TTOT：
+                <strong className="text-slate-900">
+                  {(sizing.estimated_ttot_ms / 1000).toFixed(1)}s
+                </strong>
+              </span>
+            </div>
             <div className="flex items-center gap-1 text-[11px] text-slate-500">
               <Layers className="h-3 w-3 shrink-0" />
               部署形态：{sizing.form_factor_label}

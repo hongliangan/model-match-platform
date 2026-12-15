@@ -355,5 +355,34 @@ describe("M2 核心决策引擎单元测试", () => {
         "heterogeneous_1to1_950",
       );
     });
+
+    it("手工调节并发、TPOT、TTOT 参数实时联动 KV 显存、昇腾卡数与速度 SLA 得分", () => {
+      const wlDefault = getScenarioWorkload("contract_deep_review");
+      const baseRes = evaluateWorkload(wlDefault, registries);
+
+      expect(baseRes.traffic.is_concurrency_overridden).toBe(false);
+      expect(baseRes.traffic.recommended_concurrency).toBeGreaterThanOrEqual(12);
+      expect(baseRes.primary?.estimated_tpot_ms).toBeGreaterThan(0);
+      expect(baseRes.primary?.estimated_ttot_ms).toBeGreaterThan(
+        baseRes.primary!.estimated_ttft_ms,
+      );
+
+      // 手工调高并发至 160 路并收紧 TPOT 至 12ms/tok、TTOT 至 10s
+      const wlHighSla = getScenarioWorkload("contract_deep_review");
+      wlHighSla.traffic.concurrency_override = 160;
+      wlHighSla.traffic.tpot_limit_ms = 12;
+      wlHighSla.traffic.ttot_limit_ms = 10000;
+      const highRes = evaluateWorkload(wlHighSla, registries);
+
+      expect(highRes.traffic.is_concurrency_overridden).toBe(true);
+      expect(highRes.traffic.estimated_peak_concurrency).toBe(160);
+      // 并发飙升后 KV 显存占用与推荐卡数必然大于默认配置
+      expect(highRes.primary!.ascend_sizing!.kv_cache_vram_gb).toBeGreaterThan(
+        baseRes.primary!.ascend_sizing!.kv_cache_vram_gb,
+      );
+      expect(highRes.primary!.ascend_sizing!.recommended_cards).toBeGreaterThan(
+        baseRes.primary!.ascend_sizing!.recommended_cards,
+      );
+    });
   });
 });

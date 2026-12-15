@@ -53,7 +53,11 @@ export type ScenarioConstraints = z.infer<typeof ScenarioConstraintsSchema>;
 
 export const TrafficProfileSchema = z.object({
   peak_to_valley_ratio: z.number().finite().min(1).max(20),
+  recommended_concurrency: z.number().int().positive(),
+  concurrency_override: z.number().int().positive().nullable().optional(),
   ttft_limit_ms: z.number().finite().positive().nullable(),
+  tpot_limit_ms: z.number().finite().positive().nullable(),
+  ttot_limit_ms: z.number().finite().positive().nullable(),
   is_offline_batch: z.boolean(),
   active_hours_per_day: z.number().finite().min(1).max(24),
   prefix_cache_hit_rate: z.number().finite().min(0).max(0.95),

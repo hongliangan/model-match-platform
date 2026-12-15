@@ -120,7 +120,10 @@
       },
       "traffic_profile": {
         "peak_to_valley_ratio": 2,
+        "recommended_concurrency": 12,
         "ttft_limit_ms": 5000,
+        "tpot_limit_ms": 40,
+        "ttot_limit_ms": 65000,
         "is_offline_batch": false,
         "active_hours_per_day": 10,
         "prefix_cache_hit_rate": 0.70
@@ -163,7 +166,10 @@
       },
       "traffic_profile": {
         "peak_to_valley_ratio": 6,
+        "recommended_concurrency": 64,
         "ttft_limit_ms": 800,
+        "tpot_limit_ms": 25,
+        "ttot_limit_ms": 4800,
         "is_offline_batch": false,
         "active_hours_per_day": 14,
         "prefix_cache_hit_rate": 0.75
@@ -206,7 +212,10 @@
       },
       "traffic_profile": {
         "peak_to_valley_ratio": 4,
+        "recommended_concurrency": 24,
         "ttft_limit_ms": 1500,
+        "tpot_limit_ms": 30,
+        "ttot_limit_ms": 19500,
         "is_offline_batch": false,
         "active_hours_per_day": 9,
         "prefix_cache_hit_rate": 0.70
@@ -249,7 +258,10 @@
       },
       "traffic_profile": {
         "peak_to_valley_ratio": 4,
+        "recommended_concurrency": 32,
         "ttft_limit_ms": 500,
+        "tpot_limit_ms": 20,
+        "ttot_limit_ms": 16500,
         "is_offline_batch": false,
         "active_hours_per_day": 10,
         "prefix_cache_hit_rate": 0.60
@@ -292,7 +304,10 @@
       },
       "traffic_profile": {
         "peak_to_valley_ratio": 1,
+        "recommended_concurrency": 48,
         "ttft_limit_ms": null,
+        "tpot_limit_ms": null,
+        "ttot_limit_ms": null,
         "is_offline_batch": true,
         "active_hours_per_day": 24,
         "prefix_cache_hit_rate": 0.10
@@ -335,7 +350,10 @@
       },
       "traffic_profile": {
         "peak_to_valley_ratio": 5,
+        "recommended_concurrency": 6,
         "ttft_limit_ms": 8000,
+        "tpot_limit_ms": 35,
+        "ttot_limit_ms": 60000,
         "is_offline_batch": false,
         "active_hours_per_day": 8,
         "prefix_cache_hit_rate": 0.65
@@ -378,7 +396,10 @@
       },
       "traffic_profile": {
         "peak_to_valley_ratio": 4,
+        "recommended_concurrency": 40,
         "ttft_limit_ms": 1200,
+        "tpot_limit_ms": 15,
+        "ttot_limit_ms": 12500,
         "is_offline_batch": false,
         "active_hours_per_day": 10,
         "prefix_cache_hit_rate": 0.80

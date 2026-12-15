@@ -1,4 +1,11 @@
-import { Cpu, SlidersHorizontal, ShieldAlert, Zap } from "lucide-react";
+import {
+  Activity,
+  Cpu,
+  RotateCcw,
+  ShieldAlert,
+  SlidersHorizontal,
+  Zap,
+} from "lucide-react";
 import {
   CAPABILITY_DIMENSIONS,
   CAPABILITY_DIMENSION_LABELS,
@@ -74,6 +81,23 @@ export function WorkloadControls({
     onChange({
       ...workload,
       ascend: { ...workload.ascend, ...patch },
+    });
+  };
+
+  const isSlaCustomized =
+    traffic.is_concurrency_overridden ||
+    workload.traffic.ttft_limit_ms !== scenario.traffic_profile.ttft_limit_ms ||
+    workload.traffic.tpot_limit_ms !== scenario.traffic_profile.tpot_limit_ms ||
+    workload.traffic.ttot_limit_ms !== scenario.traffic_profile.ttot_limit_ms;
+
+  const handleResetSlaToScenario = () => {
+    updateTraffic({
+      concurrency_override: null,
+      recommended_concurrency: scenario.traffic_profile.recommended_concurrency,
+      ttft_limit_ms: scenario.traffic_profile.ttft_limit_ms,
+      tpot_limit_ms: scenario.traffic_profile.tpot_limit_ms,
+      ttot_limit_ms: scenario.traffic_profile.ttot_limit_ms,
+      is_offline_batch: scenario.traffic_profile.is_offline_batch,
     });
   };
 
@@ -190,9 +214,10 @@ export function WorkloadControls({
               </div>
             </div>
             <div>
-              <div className="text-slate-500">预估峰值并发</div>
+              <div className="text-slate-500">当前峰值并发</div>
               <div className="font-semibold tabular-nums text-slate-900">
                 {traffic.estimated_peak_concurrency} 路
+                {traffic.is_concurrency_overridden ? "（手工）" : ""}
               </div>
             </div>
           </div>
@@ -204,6 +229,192 @@ export function WorkloadControls({
             </p>
           )}
         </div>
+      </section>
+
+      {/* 2.5 并发与时延 SLA 参数（场景建议值 · 可手工调节） */}
+      <section
+        id="sla-concurrency-panel"
+        className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Activity className="h-4 w-4 text-blue-700" />
+            <h2 className="text-sm font-semibold text-slate-900">
+              并发与时延 SLA 参数（可手工调节）
+            </h2>
+          </div>
+          {isSlaCustomized ? (
+            <button
+              id="reset-sla-defaults-btn"
+              type="button"
+              onClick={handleResetSlaToScenario}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+            >
+              <RotateCcw className="h-3 w-3" />
+              恢复建议值
+            </button>
+          ) : (
+            <span className="rounded bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">
+              已按场景填建议值
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          {/* 峰值并发 */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <label
+                htmlFor="sla-concurrency-input"
+                className="text-[11px] font-semibold text-slate-700"
+              >
+                峰值并发（路）
+              </label>
+              <span className="text-[10px] text-slate-400 tabular-nums">
+                建议 {traffic.recommended_concurrency} 路
+              </span>
+            </div>
+            <input
+              id="sla-concurrency-input"
+              type="number"
+              min={1}
+              max={2000}
+              step={1}
+              value={traffic.estimated_peak_concurrency}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (raw === "") {
+                  updateTraffic({ concurrency_override: null });
+                  return;
+                }
+                const num = Math.max(1, Math.min(2000, Math.round(Number(raw) || 1)));
+                updateTraffic({ concurrency_override: num });
+              }}
+              className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 focus:border-primary focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          {/* TTFT */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <label
+                htmlFor="sla-ttft-input"
+                className="text-[11px] font-semibold text-slate-700"
+              >
+                首字延迟 TTFT（ms）
+              </label>
+              <span className="text-[10px] text-slate-400 tabular-nums">
+                建议{" "}
+                {scenario.traffic_profile.ttft_limit_ms
+                  ? `≤${scenario.traffic_profile.ttft_limit_ms}ms`
+                  : "不限"}
+              </span>
+            </div>
+            <input
+              id="sla-ttft-input"
+              type="number"
+              min={100}
+              max={30000}
+              step={100}
+              placeholder="留空=离线不限"
+              value={workload.traffic.ttft_limit_ms ?? ""}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                const nextTtft = raw === "" ? null : Math.max(100, Number(raw));
+                updateTraffic({
+                  ttft_limit_ms: nextTtft,
+                  is_offline_batch:
+                    nextTtft === null &&
+                    workload.traffic.tpot_limit_ms === null &&
+                    workload.traffic.ttot_limit_ms === null,
+                });
+              }}
+              className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 focus:border-primary focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          {/* TPOT */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <label
+                htmlFor="sla-tpot-input"
+                className="text-[11px] font-semibold text-slate-700"
+              >
+                单字延迟 TPOT（ms/tok）
+              </label>
+              <span className="text-[10px] text-slate-400 tabular-nums">
+                {workload.traffic.tpot_limit_ms
+                  ? `≈${Math.round(1000 / workload.traffic.tpot_limit_ms)} tok/s`
+                  : "建议 不限"}
+              </span>
+            </div>
+            <input
+              id="sla-tpot-input"
+              type="number"
+              min={5}
+              max={500}
+              step={5}
+              placeholder="留空=不限"
+              value={workload.traffic.tpot_limit_ms ?? ""}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                const nextTpot = raw === "" ? null : Math.max(5, Number(raw));
+                updateTraffic({
+                  tpot_limit_ms: nextTpot,
+                  is_offline_batch:
+                    workload.traffic.ttft_limit_ms === null &&
+                    nextTpot === null &&
+                    workload.traffic.ttot_limit_ms === null,
+                });
+              }}
+              className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 focus:border-primary focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          {/* TTOT */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <label
+                htmlFor="sla-ttot-input"
+                className="text-[11px] font-semibold text-slate-700"
+              >
+                总输出耗时 TTOT（ms）
+              </label>
+              <span className="text-[10px] text-slate-400 tabular-nums">
+                {workload.traffic.ttot_limit_ms
+                  ? `=${(workload.traffic.ttot_limit_ms / 1000).toFixed(1)}s`
+                  : "建议 不限"}
+              </span>
+            </div>
+            <input
+              id="sla-ttot-input"
+              type="number"
+              min={500}
+              max={300000}
+              step={500}
+              placeholder="留空=不限"
+              value={workload.traffic.ttot_limit_ms ?? ""}
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                const nextTtot = raw === "" ? null : Math.max(500, Number(raw));
+                updateTraffic({
+                  ttot_limit_ms: nextTtot,
+                  is_offline_batch:
+                    workload.traffic.ttft_limit_ms === null &&
+                    workload.traffic.tpot_limit_ms === null &&
+                    nextTtot === null,
+                });
+              }}
+              className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 focus:border-primary focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <p className="text-[10px] leading-relaxed text-slate-500">
+          口径：TTOT ≈ TTFT + TPOT × 单次平均输出（当前约{" "}
+          {Math.round(traffic.avg_output_tokens_per_call)} Tokens）；调高并发或收紧
+          TPOT/TTFT 会实时重算显存 KV 占用、昇腾卡数与候选排序。
+        </p>
       </section>
 
       {/* 3. 五维策略偏好与合规红线 */}
@@ -619,26 +830,26 @@ export function WorkloadControls({
 
             <div className="space-y-1">
               <label
-                htmlFor="expert-ttft-limit"
+                htmlFor="expert-active-hours"
                 className="block text-[11px] font-medium text-slate-700"
               >
-                TTFT 底线（ms，留空=离线）
+                每日业务活跃时长（小时）
               </label>
               <input
-                id="expert-ttft-limit"
+                id="expert-active-hours"
                 type="number"
-                min={200}
-                max={20000}
-                step={100}
-                placeholder="无实时要求"
-                value={workload.traffic.ttft_limit_ms ?? ""}
-                onChange={(e) => {
-                  const v = e.target.value.trim();
+                min={1}
+                max={24}
+                step={1}
+                value={workload.traffic.active_hours_per_day}
+                onChange={(e) =>
                   updateTraffic({
-                    ttft_limit_ms: v === "" ? null : Math.max(200, Number(v)),
-                    is_offline_batch: v === "",
-                  });
-                }}
+                    active_hours_per_day: Math.max(
+                      1,
+                      Math.min(24, Number(e.target.value) || 10),
+                    ),
+                  })
+                }
                 className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums"
               />
             </div>

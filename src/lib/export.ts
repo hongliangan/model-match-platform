@@ -163,7 +163,10 @@ function renderSingleWorkloadMarkdown(
   lines.push("");
   lines.push(`- **场景负载**：${res.workload.name}`);
   lines.push(
-    `- **业务规模**：${res.traffic.effective_volume.toLocaleString("zh-CN")} / 日（折合月总流量约 **${res.traffic.monthly_millions_tokens.toFixed(1)}M Tokens**，峰值 QPS 约 **${res.traffic.peak_qps.toFixed(2)}**，预估峰值并发 **${res.traffic.estimated_peak_concurrency}**）`,
+    `- **业务规模**：${res.traffic.effective_volume.toLocaleString("zh-CN")} / 日（折合月总流量约 **${res.traffic.monthly_millions_tokens.toFixed(1)}M Tokens**，峰值 QPS 约 **${res.traffic.peak_qps.toFixed(2)}**，峰值并发 **${res.traffic.estimated_peak_concurrency} 路**${res.traffic.is_concurrency_overridden ? "（手工指定）" : "（场景建议）"}）`,
+  );
+  lines.push(
+    `- **时延 SLA 目标**：TTFT ${res.workload.traffic.ttft_limit_ms ? `≤ ${res.workload.traffic.ttft_limit_ms}ms` : "不限"} ｜ TPOT ${res.workload.traffic.tpot_limit_ms ? `≤ ${res.workload.traffic.tpot_limit_ms}ms/tok` : "不限"} ｜ TTOT ${res.workload.traffic.ttot_limit_ms ? `≤ ${(res.workload.traffic.ttot_limit_ms / 1000).toFixed(1)}s` : "不限"}`,
   );
   lines.push(
     `- **核心约束**：数据严格不出域=${res.workload.constraints.strict_data_residency ? "开启" : "关闭"} ｜ 信创国产算力=${res.workload.constraints.domestic_chip_required ? "要求" : "不限"} ｜ 上下文≥${res.workload.constraints.required_context_k}K ｜ 原生视觉=${res.workload.constraints.require_vision ? "必须" : "不限"} ｜ 策略偏好 α=${res.workload.alpha.toFixed(2)}`,

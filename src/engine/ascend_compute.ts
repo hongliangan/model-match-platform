@@ -396,13 +396,29 @@ export function estimateAscendCompute(
   const clusterEffectiveTps =
     reportedSingleCardBaseTps * recommendedCards * totalAccelerationMultiplier;
 
-  // 8. 分布式 KV Cache TTFT 削减（严格按 GEMINI.md 2.3 公式）
+  // 8. 分布式 KV Cache TTFT 削减（严格按 GEMINI.md 2.3 公式）及单路 TPOT / TTOT 估算
   const rawTtftMs = model.latency_profile.ttft_ms_p50;
   const optimizedTtftMs = distKvEnabled
     ? Math.max(50, rawTtftMs * (1 - 0.75 * prefixHitRate))
     : rawTtftMs;
   const ttftReductionPct =
     rawTtftMs > 0 ? ((rawTtftMs - optimizedTtftMs) / rawTtftMs) * 100 : 0;
+
+  // 单路生成速率（tok/s）：受模型基准 TPS、1:1 PD 消除干扰增益（+18%）及超节点带宽加成影响，同时受集群并发均值制约
+  const pdDecodeBoost = pdEnabled ? (isHeterogeneous950 ? 1.25 : 1.15) : 1.0;
+  const formDecodeBoost = formFactor === "standard_8card" ? 1.0 : 1.1;
+  const nominalStreamTps =
+    model.latency_profile.tps_p50 * pdDecodeBoost * formDecodeBoost;
+  const perConcurrencyClusterTps =
+    clusterEffectiveTps / Math.max(1, traffic.estimated_peak_concurrency);
+  const effectiveStreamTps = Math.max(
+    8,
+    Math.min(nominalStreamTps, perConcurrencyClusterTps * 1.15),
+  );
+  const estimatedTpotMs = round2(1000 / effectiveStreamTps);
+  const estimatedTtotMs = Math.round(
+    optimizedTtftMs + estimatedTpotMs * traffic.avg_output_tokens_per_call,
+  );
 
   // 9. 月度 TCO 与硬件采购估算
   const formOverhead = FORM_FACTOR_TCO_OVERHEAD[formFactor];
@@ -466,6 +482,8 @@ export function estimateAscendCompute(
     raw_ttft_ms: Math.round(rawTtftMs),
     optimized_ttft_ms: Math.round(optimizedTtftMs),
     ttft_reduction_pct: round2(ttftReductionPct),
+    estimated_tpot_ms: estimatedTpotMs,
+    estimated_ttot_ms: estimatedTtotMs,
     single_card_base_tps: reportedSingleCardBaseTps,
     comm_efficiency_factor: commEfficiencyFactor,
     pd_gain_factor: reportedPdGainFactor,

@@ -175,15 +175,22 @@ export function computeLogCostScore(
 }
 
 /**
- * 速度与稳定性分（0–100）：按 PRD 4.3 分段映射 TTFT，同时结合生成吞吐（TPS）
+ * 速度与稳定性分（0–100）：按 PRD 4.3 分段映射 TTFT，同时结合 TPOT（单字延迟）、TTOT（总生成耗时）
  * 以及核心链路高可用约束下的限流风险（429），离线批处理场景速度权重置为 0。
  */
 export function computeSpeedScore(
   ttftMs: number,
   workload: WorkloadConfig,
   model?: ModelEntry,
+  estimatedTpotMs?: number,
+  estimatedTtotMs?: number,
 ): number {
-  if (workload.traffic.is_offline_batch || workload.traffic.ttft_limit_ms === null) {
+  if (
+    workload.traffic.is_offline_batch ||
+    (workload.traffic.ttft_limit_ms === null &&
+      workload.traffic.tpot_limit_ms === null &&
+      workload.traffic.ttot_limit_ms === null)
+  ) {
     return 100;
   }
 
@@ -200,10 +207,36 @@ export function computeSpeedScore(
     base = clamp((50 * 3000) / safeTtft, 15, 50);
   }
 
-  const limit = workload.traffic.ttft_limit_ms;
-  if (limit > 0 && safeTtft > limit) {
-    const overrunRatio = Math.min(1, (safeTtft - limit) / limit);
+  const ttftLimit = workload.traffic.ttft_limit_ms;
+  if (ttftLimit !== null && ttftLimit > 0 && safeTtft > ttftLimit) {
+    const overrunRatio = Math.min(1, (safeTtft - ttftLimit) / ttftLimit);
     base -= 15 * overrunRatio;
+  }
+
+  // TPOT（单 Token 生成延迟，ms/tok）SLA 扣分
+  const tpotLimit = workload.traffic.tpot_limit_ms;
+  if (
+    tpotLimit !== null &&
+    tpotLimit > 0 &&
+    estimatedTpotMs !== undefined &&
+    Number.isFinite(estimatedTpotMs) &&
+    estimatedTpotMs > tpotLimit
+  ) {
+    const overrunRatio = Math.min(1, (estimatedTpotMs - tpotLimit) / tpotLimit);
+    base -= 18 * overrunRatio;
+  }
+
+  // TTOT（端到端总输出耗时，ms）SLA 扣分
+  const ttotLimit = workload.traffic.ttot_limit_ms;
+  if (
+    ttotLimit !== null &&
+    ttotLimit > 0 &&
+    estimatedTtotMs !== undefined &&
+    Number.isFinite(estimatedTtotMs) &&
+    estimatedTtotMs > ttotLimit
+  ) {
+    const overrunRatio = Math.min(1, (estimatedTtotMs - ttotLimit) / ttotLimit);
+    base -= 12 * overrunRatio;
   }
 
   if (model) {
@@ -285,6 +318,14 @@ export function scoreAndRankCandidates(
     );
     const estimatedTtftMs =
       ascendSizing?.optimized_ttft_ms ?? model.latency_profile.ttft_ms_p50;
+    const estimatedTpotMs =
+      ascendSizing?.estimated_tpot_ms ??
+      round2(1000 / Math.max(1, model.latency_profile.tps_p50));
+    const estimatedTtotMs =
+      ascendSizing?.estimated_ttot_ms ??
+      Math.round(
+        estimatedTtftMs + estimatedTpotMs * traffic.avg_output_tokens_per_call,
+      );
 
     return {
       model,
@@ -292,6 +333,8 @@ export function scoreAndRankCandidates(
       cap,
       priceInfo,
       estimatedTtftMs,
+      estimatedTpotMs,
+      estimatedTtotMs,
     };
   });
 
@@ -309,6 +352,8 @@ export function scoreAndRankCandidates(
       item.estimatedTtftMs,
       workload,
       item.model,
+      item.estimatedTpotMs,
+      item.estimatedTtotMs,
     );
     const finalScore = computeFinalScore(
       item.cap.capability_score,
@@ -330,6 +375,8 @@ export function scoreAndRankCandidates(
       monthly_cost_cny: item.priceInfo.monthlyCostCny,
       monthly_cost_range_cny: item.priceInfo.monthlyCostRangeCny,
       estimated_ttft_ms: item.estimatedTtftMs,
+      estimated_tpot_ms: item.estimatedTpotMs,
+      estimated_ttot_ms: item.estimatedTtotMs,
       ascend_sizing: item.ascendSizing,
     };
   });

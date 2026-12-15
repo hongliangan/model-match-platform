@@ -243,6 +243,108 @@ export function PrimaryRecommendationCard({
         </div>
       </div>
 
+      {/* 实时并发与时延 SLA 达标看板（TTFT / TPOT / TTOT / 并发） */}
+      <div
+        id="primary-sla-strip"
+        className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+      >
+        <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px]">
+          <div className="text-slate-500">承载峰值并发</div>
+          <div className="mt-0.5 font-bold tabular-nums text-slate-900">
+            {result.traffic.estimated_peak_concurrency} 路
+          </div>
+          <div className="text-[10px] text-slate-400">
+            {result.traffic.is_concurrency_overridden
+              ? `手工指定（建议 ${result.traffic.recommended_concurrency}）`
+              : "按场景建议值"}
+          </div>
+        </div>
+
+        {(() => {
+          const ttftLim = result.workload.traffic.ttft_limit_ms;
+          const ttftOk = ttftLim === null || primary.estimated_ttft_ms <= ttftLim;
+          return (
+            <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-slate-500">预估 TTFT</span>
+                <span
+                  className={cn(
+                    "rounded px-1 py-0.2 text-[9px] font-semibold",
+                    ttftOk
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-100 text-amber-800",
+                  )}
+                >
+                  {ttftLim === null ? "离线" : ttftOk ? "达标" : "超限"}
+                </span>
+              </div>
+              <div className="mt-0.5 font-bold tabular-nums text-slate-900">
+                {primary.estimated_ttft_ms}ms
+              </div>
+              <div className="text-[10px] tabular-nums text-slate-400">
+                目标 {ttftLim ? `≤${ttftLim}ms` : "不限"}
+              </div>
+            </div>
+          );
+        })()}
+
+        {(() => {
+          const tpotLim = result.workload.traffic.tpot_limit_ms;
+          const tpotOk = tpotLim === null || primary.estimated_tpot_ms <= tpotLim;
+          return (
+            <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-slate-500">预估 TPOT</span>
+                <span
+                  className={cn(
+                    "rounded px-1 py-0.2 text-[9px] font-semibold",
+                    tpotOk
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-100 text-amber-800",
+                  )}
+                >
+                  {tpotLim === null ? "离线" : tpotOk ? "达标" : "超限"}
+                </span>
+              </div>
+              <div className="mt-0.5 font-bold tabular-nums text-slate-900">
+                {primary.estimated_tpot_ms.toFixed(1)}ms/tok
+              </div>
+              <div className="text-[10px] tabular-nums text-slate-400">
+                目标 {tpotLim ? `≤${tpotLim}ms` : "不限"}
+              </div>
+            </div>
+          );
+        })()}
+
+        {(() => {
+          const ttotLim = result.workload.traffic.ttot_limit_ms;
+          const ttotOk = ttotLim === null || primary.estimated_ttot_ms <= ttotLim;
+          return (
+            <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px]">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-slate-500">预估 TTOT</span>
+                <span
+                  className={cn(
+                    "rounded px-1 py-0.2 text-[9px] font-semibold",
+                    ttotOk
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-100 text-amber-800",
+                  )}
+                >
+                  {ttotLim === null ? "离线" : ttotOk ? "达标" : "超限"}
+                </span>
+              </div>
+              <div className="mt-0.5 font-bold tabular-nums text-slate-900">
+                {(primary.estimated_ttot_ms / 1000).toFixed(1)}s
+              </div>
+              <div className="text-[10px] tabular-nums text-slate-400">
+                目标 {ttotLim ? `≤${(ttotLim / 1000).toFixed(1)}s` : "不限"}
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+
       {/* 业务量换算与保守兜底口径提示 */}
       <div className="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
         <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />

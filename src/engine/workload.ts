@@ -21,14 +21,14 @@ export function createWorkloadFromScenario(
     core_dimension_redline: scenario.core_dimension_redline,
     capability_weights: { ...scenario.capability_weights },
     constraints: { ...scenario.default_constraints },
-    traffic: { ...scenario.traffic_profile },
+    traffic: { ...scenario.traffic_profile, concurrency_override: null },
     ascend: { ...scenario.ascend_defaults },
   };
 }
 
 /**
  * 业务语言翻译器：将直观业务量（合同份数/客服人次/研发人数等）换算为 Token、QPS 与并发需求。
- * 当用户勾选"暂不清楚"时，自动套用保守中位值并留痕估算口径。
+ * 当用户勾选"暂不清楚"时，自动套用保守中位值并留痕估算口径；支持手工覆盖峰值并发与 TPOT/TTOT SLA。
  */
 export function translateBusinessWorkload(
   workload: WorkloadConfig,
@@ -60,10 +60,10 @@ export function translateBusinessWorkload(
     ? conservative.active_hours_per_day
     : Math.min(24, Math.max(1, workload.traffic.active_hours_per_day));
 
-const formatInt = (n: number) =>
-  Math.round(n)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const formatInt = (n: number) =>
+    Math.round(n)
+      .toString()
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
   if (workload.volume_uncertain) {
     estimationNotes.push(
@@ -108,22 +108,69 @@ const formatInt = (n: number) =>
     ? avgQps
     : avgQps * effectivePeakToValley;
 
-  // 单次请求平均占用时长（秒）：按 45 tokens/s 输出 + 1s 首字开销估算
+  // 单次请求平均占用时长（秒）：结合目标 TPOT 与 TTFT 估算
+  const targetStreamTps =
+    workload.traffic.tpot_limit_ms && workload.traffic.tpot_limit_ms > 0
+      ? 1000 / workload.traffic.tpot_limit_ms
+      : 45;
   const avgCallDurationSec = Math.max(
     1.2,
-    avgOutputTokensPerCall / 45 + 1.0,
+    avgOutputTokensPerCall / Math.max(10, targetStreamTps) +
+      (workload.traffic.ttft_limit_ms ?? 1000) / 1000,
   );
-  const estimatedPeakConcurrency = Math.max(
+  const qpsDerivedConcurrency = Math.max(
     1,
     Math.ceil(peakQps * avgCallDurationSec),
   );
 
+  // 场景建议并发按业务量与默认业务量之比动态缩放，同时不低于 QPS 推导并发
+  const baseScenarioConcurrency =
+    workload.traffic.recommended_concurrency ??
+    scenario?.traffic_profile.recommended_concurrency ??
+    qpsDerivedConcurrency;
+  const volumeScale = scenario
+    ? effectiveVolume / Math.max(1, scenario.default_volume)
+    : 1;
+  const recommendedConcurrency = Math.max(
+    qpsDerivedConcurrency,
+    Math.max(1, Math.round(baseScenarioConcurrency * volumeScale)),
+  );
+
+  const hasOverride =
+    workload.traffic.concurrency_override !== null &&
+    workload.traffic.concurrency_override !== undefined &&
+    Number.isFinite(workload.traffic.concurrency_override) &&
+    workload.traffic.concurrency_override >= 1;
+
+  const estimatedPeakConcurrency = hasOverride
+    ? Math.max(1, Math.round(workload.traffic.concurrency_override as number))
+    : recommendedConcurrency;
+
+  if (hasOverride) {
+    estimationNotes.push(
+      `已手工指定峰值并发 ${formatInt(estimatedPeakConcurrency)} 路（场景建议值 ${formatInt(recommendedConcurrency)} 路），显存与吞吐按手工并发实时重算`,
+    );
+  }
+
   const avgOutputTps = dailyOutputTokens / activeSeconds;
+  const qpsPeakOutputTps = workload.traffic.is_offline_batch
+    ? avgOutputTps
+    : avgOutputTps * effectivePeakToValley;
+
+  // 峰值并发 × 单路目标速率（按 TPOT 底线折算）与 QPS 流量取大，确保手工调高并发或收紧 TPOT 立即联动卡数
+  const concurrencyTargetTps =
+    hasOverride || !workload.traffic.is_offline_batch
+      ? estimatedPeakConcurrency *
+        (workload.traffic.tpot_limit_ms && workload.traffic.tpot_limit_ms > 0
+          ? Math.min(80, 1000 / workload.traffic.tpot_limit_ms)
+          : 25) *
+        (hasOverride ? 1.0 : 0.45)
+      : 0;
+
   const peakOutputTpsRequired = Math.max(
     1,
-    workload.traffic.is_offline_batch
-      ? avgOutputTps
-      : avgOutputTps * effectivePeakToValley,
+    qpsPeakOutputTps,
+    concurrencyTargetTps,
   );
 
   return {
@@ -142,6 +189,8 @@ const formatInt = (n: number) =>
     io_ratio: ioRatio,
     avg_qps: avgQps,
     peak_qps: peakQps,
+    recommended_concurrency: recommendedConcurrency,
+    is_concurrency_overridden: hasOverride,
     estimated_peak_concurrency: estimatedPeakConcurrency,
     avg_output_tps: avgOutputTps,
     peak_output_tps_required: peakOutputTpsRequired,

@@ -40,6 +40,8 @@ export interface TranslatedTraffic {
   io_ratio: number;
   avg_qps: number;
   peak_qps: number;
+  recommended_concurrency: number;
+  is_concurrency_overridden: boolean;
   estimated_peak_concurrency: number;
   avg_output_tps: number;
   peak_output_tps_required: number;
@@ -91,6 +93,8 @@ export interface AscendSizingResult {
   raw_ttft_ms: number;
   optimized_ttft_ms: number;
   ttft_reduction_pct: number;
+  estimated_tpot_ms: number;
+  estimated_ttot_ms: number;
   single_card_base_tps: number;
   comm_efficiency_factor: number;
   pd_gain_factor: number;
@@ -122,6 +126,8 @@ export interface ScoredCandidate {
   monthly_cost_cny: number;
   monthly_cost_range_cny: [number, number];
   estimated_ttft_ms: number;
+  estimated_tpot_ms: number;
+  estimated_ttot_ms: number;
   ascend_sizing: AscendSizingResult | null;
 }
 
