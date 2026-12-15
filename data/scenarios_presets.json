@@ -411,7 +411,7 @@
         "enable_pd_1to1": true,
         "enable_dist_kv_cache": true
       },
-      "recommended_direction": "允许出域首选 Claude / OpenAI GPT-5 顶级代码旗舰（跨厂商互备）；涉密私有化首选 DeepSeek-V4.1 Flash 高速 MoE（昇腾 950 超节点）"
+      "recommended_direction": "允许出域首选 OpenAI GPT-6.3 Astra / Claude Fable 5.2 / Gemini 4 Neon 顶级代码旗舰（跨厂商互备）；涉密私有化首选 DeepSeek-V4.1 Flash 高速 MoE（昇腾 950 超节点）"
     }
   ]
 }

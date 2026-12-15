@@ -34,6 +34,17 @@ export const LatencyProfileSchema = z.object({
   rate_limit_risk: z.enum(["none", "low", "medium", "high"]),
 });
 
+export const RawBenchmarksSchema = z.object({
+  reasoning_raw: z.string().nullable(),
+  coding_raw: z.string().nullable(),
+  chinese_long_context_raw: z.string().nullable(),
+  anti_hallucination_raw: z.string().nullable(),
+  instruction_tool_raw: z.string().nullable(),
+  multimodal_ocr_raw: z.string().nullable(),
+});
+
+export type RawBenchmarks = z.infer<typeof RawBenchmarksSchema>;
+
 export const ModelEntrySchema = z
   .object({
     model_id: z.string().min(1),
@@ -62,6 +73,7 @@ export const ModelEntrySchema = z
     api_pricing_cny_per_m: ApiPricingSchema.nullable(),
     latency_profile: LatencyProfileSchema,
     benchmarks: BenchmarksSchema,
+    raw_benchmarks: RawBenchmarksSchema.optional(),
     benchmark_sources: z.array(BenchmarkSourceSchema).min(1),
     data_updated_at: IsoDateSchema,
     recommended_ascend_sku: z.enum(ASCEND_SKU_IDS).nullable(),

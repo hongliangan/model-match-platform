@@ -4,24 +4,27 @@ import {
   CAPABILITY_DIMENSIONS,
   LOCKED_ASCEND_SKU_SPECS,
   loadAllRegistries,
+  loadBenchmarksTop10,
   loadHardwareRegistry,
   loadModelsRegistry,
   loadScenariosPresets,
+  validateBenchmarksTop10,
   validateHardwareRegistry,
   validateModelsRegistry,
   validateScenariosPresets,
 } from "./index";
 
 describe("M1 数据契约与 Zod 校验器", () => {
-  it("三份注册表全量通过 Zod 强类型校验", () => {
+  it("四份注册表全量通过 Zod 强类型校验", () => {
     const registries = loadAllRegistries();
-    expect(registries.modelsRegistry.models).toHaveLength(16);
+    expect(registries.modelsRegistry.models).toHaveLength(20);
     expect(registries.hardwareRegistry.skus).toHaveLength(5);
     expect(registries.scenariosPresets.scenarios).toHaveLength(7);
+    expect(registries.benchmarksTop10.leaderboards).toHaveLength(9);
   });
 
-  describe("models_registry.json（16 个标杆模型）", () => {
-    it("严格按 5 个能力与部署分组覆盖 16 个标杆模型", () => {
+  describe("models_registry.json（20 个 2026-12 最新标杆模型）", () => {
+    it("严格按 5 个能力与部署分组覆盖 20 个标杆模型", () => {
       const { models } = loadModelsRegistry();
       const counts = models.reduce<Record<string, number>>((acc, m) => {
         acc[m.tier_group] = (acc[m.tier_group] ?? 0) + 1;
@@ -29,19 +32,22 @@ describe("M1 数据契约与 Zod 校验器", () => {
       }, {});
 
       expect(counts).toEqual({
-        open_flagship_moe: 3,
+        open_flagship_moe: 5,
         open_mid_dense: 3,
         open_lightweight: 2,
         domestic_maas: 4,
-        overseas_maas: 4,
+        overseas_maas: 6,
       });
     });
 
-    it("允许 Benchmark 空值填 null 且严禁出现 NaN", () => {
+    it("允许 Benchmark 空值填 null 且严禁出现 NaN，且每个模型含原始分与权威榜单链接", () => {
       const { models } = loadModelsRegistry();
       let nullScoreCount = 0;
 
       for (const model of models) {
+        expect(model.raw_benchmarks).toBeDefined();
+        expect(model.benchmark_sources.length).toBeGreaterThanOrEqual(1);
+
         for (const dim of CAPABILITY_DIMENSIONS) {
           const val = model.benchmarks[dim];
           if (val === null) {
@@ -70,6 +76,44 @@ describe("M1 数据契约与 Zod 校验器", () => {
       );
       missingPricing.models[maasIndex].api_pricing_cny_per_m = null;
       expect(() => validateModelsRegistry(missingPricing)).toThrow();
+    });
+  });
+
+  describe("benchmarks_top10.json（9 大最新权威 Benchmark Top 10）", () => {
+    it("每个榜单严格包含 1..10 排名，且所有 linked_model_id 均存在于模型注册表", () => {
+      const top10Registry = loadBenchmarksTop10();
+      const { models } = loadModelsRegistry();
+      const modelIds = new Set(models.map((m) => m.model_id));
+
+      expect(top10Registry.leaderboards).toHaveLength(9);
+
+      let linkedCount = 0;
+      for (const lb of top10Registry.leaderboards) {
+        expect(lb.top10).toHaveLength(10);
+        expect(lb.source_url.startsWith("https://")).toBe(true);
+        lb.top10.forEach((row, idx) => {
+          expect(row.rank).toBe(idx + 1);
+          expect(Number.isFinite(row.raw_score)).toBe(true);
+          if (row.linked_model_id !== null) {
+            expect(modelIds.has(row.linked_model_id)).toBe(true);
+            linkedCount++;
+          }
+        });
+      }
+
+      expect(linkedCount).toBeGreaterThanOrEqual(20);
+    });
+
+    it("排名乱序或非法榜单链接时 Zod 校验必须报错", () => {
+      const valid = loadBenchmarksTop10();
+
+      const badRank = structuredClone(valid);
+      badRank.leaderboards[0].top10[0].rank = 2;
+      expect(() => validateBenchmarksTop10(badRank)).toThrow(/rank/);
+
+      const badUrl = structuredClone(valid);
+      badUrl.leaderboards[0].source_url = "not-a-valid-url";
+      expect(() => validateBenchmarksTop10(badUrl)).toThrow();
     });
   });
 

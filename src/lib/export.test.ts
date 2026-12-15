@@ -48,11 +48,11 @@ describe("M4 导出模块与价格同步校验", () => {
       registries.modelsRegistry,
       [
         {
-          id: "google/gemini-2.5-flash",
+          id: "google/gemini-4-hydrogen",
           context_length: 1048576,
           pricing: {
-            prompt: "0.00000015",
-            completion: "0.0000006",
+            prompt: "0.0000015",
+            completion: "0.0000075",
           },
         },
       ],
@@ -60,10 +60,12 @@ describe("M4 导出模块与价格同步校验", () => {
       "2026-12-15",
     );
 
-    expect(updatedModelIds).toContain("gemini-2.5-flash-api");
-    const flash = next.models.find((m) => m.model_id === "gemini-2.5-flash-api");
-    expect(flash?.api_pricing_cny_per_m?.input).toBeCloseTo(1.08, 2);
-    expect(flash?.api_pricing_cny_per_m?.output).toBeCloseTo(4.32, 2);
+    expect(updatedModelIds).toContain("gemini-4-hydrogen-api");
+    const hydrogen = next.models.find(
+      (m) => m.model_id === "gemini-4-hydrogen-api",
+    );
+    expect(hydrogen?.api_pricing_cny_per_m?.input).toBeCloseTo(10.8, 2);
+    expect(hydrogen?.api_pricing_cny_per_m?.output).toBeCloseTo(54.0, 2);
     expect(next.updated_at).toBe("2026-12-15");
   });
 });

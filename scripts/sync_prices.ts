@@ -17,15 +17,28 @@ export interface OpenRouterModelItem {
  * 价格单位：OpenRouter 返回美元/Token，脚本换算为人民币/百万 Token。
  */
 const OPENROUTER_MODEL_MAP: Record<string, string[]> = {
-  "deepseek-v3-api": ["deepseek/deepseek-chat", "deepseek/deepseek-r1"],
-  "qwen-max-api": ["qwen/qwen-max", "qwen/qwen3-235b-a22b"],
-  "claude-sonnet-4-api": [
-    "anthropic/claude-sonnet-4",
-    "anthropic/claude-3.7-sonnet",
+  "deepseek-v4.1-flash-api": [
+    "deepseek/deepseek-v4.1-flash",
+    "deepseek/deepseek-chat",
   ],
-  "gpt-5-api": ["openai/gpt-5", "openai/gpt-4o"],
-  "gemini-2.5-pro-api": ["google/gemini-2.5-pro"],
-  "gemini-2.5-flash-api": ["google/gemini-2.5-flash"],
+  "qwen4-max-api": ["qwen/qwen4-max", "qwen/qwen-max"],
+  "step-5-api": ["stepfun/step-5", "stepfun/step-3"],
+  "glm-5.4-api": ["z-ai/glm-5.4", "z-ai/glm-5"],
+  "gpt-6.3-astra-api": ["openai/gpt-6.3-astra", "openai/gpt-6.3"],
+  "claude-fable-5.2-api": [
+    "anthropic/claude-fable-5.2",
+    "anthropic/claude-opus-5.5",
+  ],
+  "gemini-4-neon-api": ["google/gemini-4-neon", "google/gemini-4-pro"],
+  "claude-sonnet-5.5-api": [
+    "anthropic/claude-sonnet-5.5",
+    "anthropic/claude-sonnet-4",
+  ],
+  "gpt-6.2-sol-api": ["openai/gpt-6.2-sol", "openai/gpt-5"],
+  "gemini-4-hydrogen-api": [
+    "google/gemini-4-hydrogen",
+    "google/gemini-2.5-flash",
+  ],
 };
 
 const DEFAULT_USD_TO_CNY = 7.2;

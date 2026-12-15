@@ -78,30 +78,30 @@ describe("M2 核心决策引擎单元测试", () => {
 
   describe("铁律 2：Benchmark 空值按比例重分配权重，全链路严禁 NaN", () => {
     it("存在 null 维度时有效权重重新归一化之和严格等于 1.0 且不按 0 分惩罚", () => {
-      const distill = registries.modelsRegistry.models.find(
-        (m) => m.model_id === "deepseek-r1-distill-qwen-32b",
+      const kimi = registries.modelsRegistry.models.find(
+        (m) => m.model_id === "kimi-k3.1-pro",
       )!;
-      // 该模型 instruction_tool 为 null
-      expect(distill.benchmarks.instruction_tool).toBeNull();
+      // 该模型 anti_hallucination 尚未入选 Vectara 榜单，严格为 null
+      expect(kimi.benchmarks.anti_hallucination).toBeNull();
 
       const weights = {
         reasoning: 0.4,
         coding: 0.2,
         chinese_long_context: 0.2,
-        anti_hallucination: 0.0,
-        instruction_tool: 0.2,
+        anti_hallucination: 0.2,
+        instruction_tool: 0.0,
         multimodal_ocr: 0.0,
       };
 
-      const cap = computeCapabilityScore(distill, weights);
+      const cap = computeCapabilityScore(kimi, weights);
       const effectiveSum = CAPABILITY_DIMENSIONS.reduce(
         (acc, d) => acc + cap.effective_weights[d],
         0,
       );
       expect(effectiveSum).toBeCloseTo(1.0, 6);
-      expect(cap.effective_weights.instruction_tool).toBe(0);
+      expect(cap.effective_weights.anti_hallucination).toBe(0);
       expect(cap.effective_weights.reasoning).toBeCloseTo(0.5, 6); // 0.4 / 0.8
-      expect(cap.capability_score).toBeGreaterThan(80);
+      expect(cap.capability_score).toBeGreaterThan(85);
       expect(Number.isNaN(cap.capability_score)).toBe(false);
     });
 
@@ -163,7 +163,7 @@ describe("M2 核心决策引擎单元测试", () => {
       wlBase.ascend.preferred_chip = "950dt_96g_hbm";
 
       const flagship = registries.modelsRegistry.models.find(
-        (m) => m.model_id === "deepseek-r1-671b",
+        (m) => m.model_id === "deepseek-v4.1-flash",
       )!;
       const traffic = translateBusinessWorkload(
         wlBase,
@@ -238,12 +238,12 @@ describe("M2 核心决策引擎单元测试", () => {
       wl.ascend.form_factor = "standard_8card";
       wl.ascend.enable_pd_1to1 = true;
 
-      const model32b = registries.modelsRegistry.models.find(
-        (m) => m.model_id === "qwen3-32b",
+      const model27b = registries.modelsRegistry.models.find(
+        (m) => m.model_id === "qwen3.8-27b",
       )!;
       const traffic = translateBusinessWorkload(wl, registries.scenariosPresets);
       const sz = estimateAscendCompute(
-        model32b,
+        model27b,
         wl,
         traffic,
         registries.hardwareRegistry,
@@ -262,7 +262,7 @@ describe("M2 核心决策引擎单元测试", () => {
       wl.ascend.form_factor = "superpod_liquid";
 
       const flagship = registries.modelsRegistry.models.find(
-        (m) => m.model_id === "deepseek-r1-671b",
+        (m) => m.model_id === "deepseek-v4.1-flash",
       )!;
       const traffic = translateBusinessWorkload(wl, registries.scenariosPresets);
 
@@ -330,18 +330,24 @@ describe("M2 核心决策引擎单元测试", () => {
       expect(summary.compute_time_ms).toBeLessThanOrEqual(50);
     });
 
-    it("高频 AI Coding 默认主推 Claude/OpenAI 顶级旗舰，涉密私有化主推 DeepSeek-V4.1 Flash", () => {
+    it("高频 AI Coding 默认主推海外顶级代码旗舰（GPT-6.3/Claude Fable/Gemini 4 Neon），涉密私有化主推 DeepSeek-V4.1 Flash", () => {
       const wl = getScenarioWorkload("high_freq_ai_coding");
       const res = evaluateWorkload(wl, registries);
 
       expect(res.has_empty_pool).toBe(false);
       expect(res.primary).not.toBeNull();
-      // 允许出域时，TOP 1 必须是 Claude 或 OpenAI 顶级代码旗舰，且另一家作为跨厂商主备
-      expect(["claude-sonnet-4-api", "gpt-5-api"]).toContain(
-        res.primary!.model.model_id,
-      );
-      expect(["claude-sonnet-4-api", "gpt-5-api"]).toContain(
+      const frontierCodingIds = [
+        "gpt-6.3-astra-api",
+        "claude-fable-5.2-api",
+        "gemini-4-neon-api",
+      ];
+      // 允许出域时，TOP 1 必须是 2026-12 前沿顶级代码旗舰，且跨厂商主备同样为顶级旗舰
+      expect(frontierCodingIds).toContain(res.primary!.model.model_id);
+      expect(frontierCodingIds).toContain(
         res.deployment?.failover_candidate?.model.model_id,
+      );
+      expect(res.deployment?.failover_candidate?.model.provider).not.toBe(
+        res.primary!.model.provider,
       );
       expect(res.deployment?.mode).toBe("pure_maas");
 
@@ -367,15 +373,15 @@ describe("M2 核心决策引擎单元测试", () => {
         baseRes.primary!.estimated_ttft_ms,
       );
 
-      // 手工调高并发至 160 路并收紧 TPOT 至 12ms/tok、TTOT 至 10s
+      // 手工调高并发至 400 路并收紧 TPOT 至 12ms/tok、TTOT 至 10s
       const wlHighSla = getScenarioWorkload("contract_deep_review");
-      wlHighSla.traffic.concurrency_override = 160;
+      wlHighSla.traffic.concurrency_override = 400;
       wlHighSla.traffic.tpot_limit_ms = 12;
       wlHighSla.traffic.ttot_limit_ms = 10000;
       const highRes = evaluateWorkload(wlHighSla, registries);
 
       expect(highRes.traffic.is_concurrency_overridden).toBe(true);
-      expect(highRes.traffic.estimated_peak_concurrency).toBe(160);
+      expect(highRes.traffic.estimated_peak_concurrency).toBe(400);
       // 并发飙升后 KV 显存占用与推荐卡数必然大于默认配置
       expect(highRes.primary!.ascend_sizing!.kv_cache_vram_gb).toBeGreaterThan(
         baseRes.primary!.ascend_sizing!.kv_cache_vram_gb,
