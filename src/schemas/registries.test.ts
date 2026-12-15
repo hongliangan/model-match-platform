@@ -15,13 +15,13 @@ import {
 describe("M1 数据契约与 Zod 校验器", () => {
   it("三份注册表全量通过 Zod 强类型校验", () => {
     const registries = loadAllRegistries();
-    expect(registries.modelsRegistry.models).toHaveLength(15);
+    expect(registries.modelsRegistry.models).toHaveLength(16);
     expect(registries.hardwareRegistry.skus).toHaveLength(5);
     expect(registries.scenariosPresets.scenarios).toHaveLength(7);
   });
 
-  describe("models_registry.json（15 个标杆模型）", () => {
-    it("严格按 5 个能力与部署分组覆盖 15 个标杆模型", () => {
+  describe("models_registry.json（16 个标杆模型）", () => {
+    it("严格按 5 个能力与部署分组覆盖 16 个标杆模型", () => {
       const { models } = loadModelsRegistry();
       const counts = models.reduce<Record<string, number>>((acc, m) => {
         acc[m.tier_group] = (acc[m.tier_group] ?? 0) + 1;
@@ -29,7 +29,7 @@ describe("M1 数据契约与 Zod 校验器", () => {
       }, {});
 
       expect(counts).toEqual({
-        open_flagship_moe: 2,
+        open_flagship_moe: 3,
         open_mid_dense: 3,
         open_lightweight: 2,
         domestic_maas: 4,

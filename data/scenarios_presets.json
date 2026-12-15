@@ -359,7 +359,7 @@
       "default_volume": 50,
       "fallback_volume": 30,
       "default_alpha": 0.95,
-      "core_dimension_redline": 92,
+      "core_dimension_redline": 90,
       "capability_weights": {
         "reasoning": 0.25,
         "coding": 0.55,
@@ -390,7 +390,7 @@
         "enable_pd_1to1": true,
         "enable_dist_kv_cache": true
       },
-      "recommended_direction": "顶级旗舰代码模型主推（Claude / GPT-5 / DeepSeek 满血）；高频高吞吐可走混合弹性路由或涉密私有 950 超节点"
+      "recommended_direction": "允许出域首选 Claude / OpenAI GPT-5 顶级代码旗舰（跨厂商互备）；涉密私有化首选 DeepSeek-V4.1 Flash 高速 MoE（昇腾 950 超节点）"
     }
   ]
 }

@@ -94,11 +94,11 @@ export function decideDeploymentMode(
       bestPrivate.capability_score < primary.capability_score - 4 &&
       workload.alpha >= 0.75;
 
-    if (needsFrontierCapability && privateUtilPct < 45) {
+    if (needsFrontierCapability && (privateUtilPct < 45 || workload.alpha >= 0.9)) {
       mode = "pure_maas";
       chosenBaselinePct = 0;
       chosenOverflowPct = 100;
-      rationale = `该场景追求极致前沿能力（偏好 α=${workload.alpha.toFixed(2)}）且私有化预估利用率仅 ${privateUtilPct.toFixed(1)}%（< 40%），采用纯外部 MaaS API 避免买卡闲置。`;
+      rationale = `该场景追求顶级前沿能力（偏好 α=${workload.alpha.toFixed(2)}，主推「${primary.model.display_name}」领先最优私有开源模型 ${(primary.capability_score - bestPrivate.capability_score).toFixed(1)} 分），推荐纯外部旗舰 MaaS API 直连并配置跨厂商主备；如需控本或代码涉密可平滑切换至私有化「${bestPrivate.model.display_name}」。`;
     } else if (privateUtilPct >= 45 && peakRatio <= 3 && requireHa) {
       mode = "pure_private";
       chosenBaselinePct = 100;

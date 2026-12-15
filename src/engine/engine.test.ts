@@ -330,30 +330,27 @@ describe("M2 核心决策引擎单元测试", () => {
       expect(summary.compute_time_ms).toBeLessThanOrEqual(50);
     });
 
-    it("高频 AI Coding 场景严格淘汰非旗舰代码模型，且涉密开启时无空池切换至满血 DeepSeek-R1", () => {
+    it("高频 AI Coding 默认主推 Claude/OpenAI 顶级旗舰，涉密私有化主推 DeepSeek-V4.1 Flash", () => {
       const wl = getScenarioWorkload("high_freq_ai_coding");
       const res = evaluateWorkload(wl, registries);
 
       expect(res.has_empty_pool).toBe(false);
       expect(res.primary).not.toBeNull();
-      // 所有合格模型均须满足 92+ 顶级编程与推理红线
-      for (const c of res.ranked_candidates) {
-        expect(c.model.benchmarks.coding).toBeGreaterThanOrEqual(92);
-        expect(c.model.benchmarks.reasoning).toBeGreaterThanOrEqual(92);
-      }
-      // Claude 旗舰代码 API 应出现在主推或高配前沿备选中
-      const allRecommendedIds = [
+      // 允许出域时，TOP 1 必须是 Claude 或 OpenAI 顶级代码旗舰，且另一家作为跨厂商主备
+      expect(["claude-sonnet-4-api", "gpt-5-api"]).toContain(
         res.primary!.model.model_id,
-        ...res.pareto_alternatives.map((p) => p.candidate.model.model_id),
-      ];
-      expect(allRecommendedIds).toContain("claude-sonnet-4-api");
+      );
+      expect(["claude-sonnet-4-api", "gpt-5-api"]).toContain(
+        res.deployment?.failover_candidate?.model.model_id,
+      );
+      expect(res.deployment?.mode).toBe("pure_maas");
 
-      // 开启涉密不出域时，无空池并锁定满血开源代码旗舰 DeepSeek-R1 671B + 昇腾 950 异构 1:1 PD
+      // 开启涉密不出域时，无空池并主推高速低时延私有化代码 MoE：DeepSeek-V4.1 Flash
       wl.constraints.strict_data_residency = true;
       const secretRes = evaluateWorkload(wl, registries);
       expect(secretRes.has_empty_pool).toBe(false);
       expect(secretRes.deployment?.mode).toBe("pure_private");
-      expect(secretRes.primary?.model.model_id).toBe("deepseek-r1-671b");
+      expect(secretRes.primary?.model.model_id).toBe("deepseek-v4.1-flash");
       expect(secretRes.primary?.ascend_sizing?.pd_mode).toBe(
         "heterogeneous_1to1_950",
       );

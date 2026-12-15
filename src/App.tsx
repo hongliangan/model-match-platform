@@ -98,7 +98,7 @@ export default function App() {
               企业级混合大模型与算力按需匹配决策平台
             </h1>
             <p className="text-xs text-slate-500">
-              白盒选型工作台 · 15 标杆模型 · 5 昇腾商用 SKU（含 950PR/950DT 1:1 PD 分离与分布式 KV Cache）
+              白盒选型工作台 · 16 标杆模型 · 5 昇腾商用 SKU（含 950PR/950DT 1:1 PD 分离与分布式 KV Cache）
             </p>
           </div>
 

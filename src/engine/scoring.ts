@@ -102,11 +102,14 @@ export function computeCapabilityScore(
 
 /**
  * 计算等效综合单价 P（元 / 百万 Token）及月度成本估算。
+ * 针对外部 MaaS API，按场景前缀缓存命中率计入 Prompt Caching 输入折扣（命中部分享 75% 折扣），
+ * 与私有化分布式 KV Cache 保持同一估算口径。
  */
 export function computeEffectivePriceAndMonthlyCost(
   model: ModelEntry,
   traffic: TranslatedTraffic,
   ascendSizing: AscendSizingResult | null,
+  prefixCacheHitRate = 0,
 ): {
   unitPriceCnyPerM: number;
   monthlyCostCny: number;
@@ -121,12 +124,17 @@ export function computeEffectivePriceAndMonthlyCost(
   }
 
   const pricing = model.api_pricing_cny_per_m ?? { input: 5, output: 15 };
+  const safeHitRate = clamp(prefixCacheHitRate, 0, 0.9);
+  // 主流 MaaS（Claude / OpenAI / Gemini / DeepSeek）均支持前缀缓存折扣（命中部分折减约 75%）
+  const effectiveInputPrice = pricing.input * (1 - 0.75 * safeHitRate);
+
   const rIn = Math.max(0.01, traffic.io_ratio);
   const rOut = 1;
-  const pMaas = (rIn * pricing.input + rOut * pricing.output) / (rIn + rOut);
+  const pMaas =
+    (rIn * effectiveInputPrice + rOut * pricing.output) / (rIn + rOut);
 
   const monthlyCost =
-    (traffic.monthly_input_tokens / 1_000_000) * pricing.input +
+    (traffic.monthly_input_tokens / 1_000_000) * effectiveInputPrice +
     (traffic.monthly_output_tokens / 1_000_000) * pricing.output;
 
   const roundedMonthly = Math.round(monthlyCost);
@@ -167,11 +175,13 @@ export function computeLogCostScore(
 }
 
 /**
- * 速度与延迟分（0–100）：按 PRD 4.3 分段映射，离线批处理场景速度权重置为 0。
+ * 速度与稳定性分（0–100）：按 PRD 4.3 分段映射 TTFT，同时结合生成吞吐（TPS）
+ * 以及核心链路高可用约束下的限流风险（429），离线批处理场景速度权重置为 0。
  */
 export function computeSpeedScore(
   ttftMs: number,
   workload: WorkloadConfig,
+  model?: ModelEntry,
 ): number {
   if (workload.traffic.is_offline_batch || workload.traffic.ttft_limit_ms === null) {
     return 100;
@@ -194,6 +204,25 @@ export function computeSpeedScore(
   if (limit > 0 && safeTtft > limit) {
     const overrunRatio = Math.min(1, (safeTtft - limit) / limit);
     base -= 15 * overrunRatio;
+  }
+
+  if (model) {
+    // 交互式高吞吐加成/慢生成惩罚（如高频 AI Coding 逐文件输出对 TPS 敏感）
+    const tps = model.latency_profile.tps_p50;
+    if (tps >= 110) {
+      base += 4;
+    } else if (tps < 50) {
+      base -= 8;
+    }
+
+    // 核心链路要求主备容灾/不容忍限流时，对高峰高限流风险 API 扣减稳定性分
+    if (workload.constraints.require_ha_failover) {
+      if (model.latency_profile.rate_limit_risk === "high") {
+        base -= 25;
+      } else if (model.latency_profile.rate_limit_risk === "medium") {
+        base -= 8;
+      }
+    }
   }
 
   return round2(clamp(base, 0, 100));
@@ -224,6 +253,12 @@ export function computeFinalScore(
 }
 
 /**
+ * 市场全局参考单价上下界（元 / 百万 Token），防止仅剩少数顶级模型时将旗舰单价人为压至 0 分造成量纲失真。
+ */
+const MARKET_PRICE_FLOOR_CNY = 0.5;
+const MARKET_PRICE_CEIL_CNY = 120;
+
+/**
  * 对合格候选池进行全链路量化打分并按综合推荐分降序排序。
  */
 export function scoreAndRankCandidates(
@@ -246,6 +281,7 @@ export function scoreAndRankCandidates(
       model,
       traffic,
       ascendSizing,
+      workload.traffic.prefix_cache_hit_rate,
     );
     const estimatedTtftMs =
       ascendSizing?.optimized_ttft_ms ?? model.latency_profile.ttft_ms_p50;
@@ -260,8 +296,8 @@ export function scoreAndRankCandidates(
   });
 
   const prices = prepped.map((p) => p.priceInfo.unitPriceCnyPerM);
-  const pMin = Math.min(...prices);
-  const pMax = Math.max(...prices);
+  const pMin = Math.min(MARKET_PRICE_FLOOR_CNY, ...prices);
+  const pMax = Math.max(MARKET_PRICE_CEIL_CNY, ...prices);
 
   const scored: ScoredCandidate[] = prepped.map((item) => {
     const costScore = computeLogCostScore(
@@ -269,7 +305,11 @@ export function scoreAndRankCandidates(
       pMin,
       pMax,
     );
-    const speedScore = computeSpeedScore(item.estimatedTtftMs, workload);
+    const speedScore = computeSpeedScore(
+      item.estimatedTtftMs,
+      workload,
+      item.model,
+    );
     const finalScore = computeFinalScore(
       item.cap.capability_score,
       costScore,

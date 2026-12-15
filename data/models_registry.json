@@ -29,7 +29,7 @@
       },
       "benchmarks": {
         "reasoning": 96,
-        "coding": 93,
+        "coding": 91,
         "chinese_long_context": 92,
         "anti_hallucination": 86,
         "instruction_tool": 85,
@@ -42,7 +42,48 @@
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "950dt_96g_hbm",
-      "notes": "国产开源推理满血旗舰，需多卡高显存集群或超节点部署，适合涉密高复杂度深度推理与合同/代码审查。"
+      "notes": "国产开源深度慢思考推理旗舰（671B MoE），需多卡高显存集群或超节点部署，适合复杂战略/数学/合同深审。"
+    },
+    {
+      "model_id": "deepseek-v4.1-flash",
+      "display_name": "DeepSeek-V4.1 Flash (高速代码 MoE)",
+      "provider": "DeepSeek",
+      "tier_group": "open_flagship_moe",
+      "is_open_weight": true,
+      "region": "domestic",
+      "domestic_chip_support": "full",
+      "architecture": "moe",
+      "total_params_b": 128,
+      "active_params_b": 16,
+      "max_context_k": 128,
+      "supports_vision": false,
+      "supports_tool_calling": true,
+      "min_vram_gb_fp16": 282,
+      "min_vram_gb_fp8": 147,
+      "min_vram_gb_int4": 83,
+      "default_quantization": "FP8",
+      "api_pricing_cny_per_m": null,
+      "latency_profile": {
+        "ttft_ms_p50": 340,
+        "tps_p50": 135,
+        "rate_limit_risk": "none"
+      },
+      "benchmarks": {
+        "reasoning": 90,
+        "coding": 93,
+        "chinese_long_context": 91,
+        "anti_hallucination": 87,
+        "instruction_tool": 92,
+        "multimodal_ocr": null
+      },
+      "benchmark_sources": [
+        { "name": "LiveBench", "url": "https://livebench.ai/" },
+        { "name": "OpenCompass", "url": "https://rank.opencompass.org.cn/" },
+        { "name": "BFCL", "url": "https://gorilla.cs.berkeley.edu/leaderboard.html" }
+      ],
+      "data_updated_at": "2026-12-14",
+      "recommended_ascend_sku": "950dt_96g_hbm",
+      "notes": "专为私有化高频 AI Coding 与 Agentic 研发优化的高速开源 MoE（128B/16B 激活），低首字延迟、高吞吐且工具调用稳定，单机昇腾 950/910C 即可高效部署。"
     },
     {
       "model_id": "qwen3-235b-a22b",
@@ -314,8 +355,8 @@
         "rate_limit_risk": "high"
       },
       "benchmarks": {
-        "reasoning": 95,
-        "coding": 93,
+        "reasoning": 93,
+        "coding": 90,
         "chinese_long_context": 91,
         "anti_hallucination": 86,
         "instruction_tool": 87,
@@ -482,16 +523,16 @@
         "output": 108.0
       },
       "latency_profile": {
-        "ttft_ms_p50": 780,
-        "tps_p50": 75,
-        "rate_limit_risk": "medium"
+        "ttft_ms_p50": 720,
+        "tps_p50": 85,
+        "rate_limit_risk": "low"
       },
       "benchmarks": {
-        "reasoning": 95,
-        "coding": 98,
+        "reasoning": 96,
+        "coding": 99,
         "chinese_long_context": 89,
         "anti_hallucination": 93,
-        "instruction_tool": 97,
+        "instruction_tool": 98,
         "multimodal_ocr": 91
       },
       "benchmark_sources": [
@@ -501,11 +542,11 @@
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": null,
-      "notes": "全球代码工程与多步 Agent 标杆旗舰闭源 API；单价较高且不支持数据不出域与国产算力适配。"
+      "notes": "全球 Agentic 代码工程与多步工具调用标杆旗舰闭源 API（支持 Prompt Caching 高命中折扣）；不支持数据不出域与国产算力适配。"
     },
     {
       "model_id": "gpt-5-api",
-      "display_name": "GPT 旗舰推理 API",
+      "display_name": "OpenAI GPT-5 旗舰推理/代码 API",
       "provider": "OpenAI",
       "tier_group": "overseas_maas",
       "is_open_weight": false,
@@ -526,16 +567,16 @@
         "output": 72.0
       },
       "latency_profile": {
-        "ttft_ms_p50": 950,
-        "tps_p50": 70,
+        "ttft_ms_p50": 820,
+        "tps_p50": 82,
         "rate_limit_risk": "low"
       },
       "benchmarks": {
-        "reasoning": 97,
-        "coding": 95,
+        "reasoning": 98,
+        "coding": 97,
         "chinese_long_context": 90,
-        "anti_hallucination": 91,
-        "instruction_tool": 95,
+        "anti_hallucination": 92,
+        "instruction_tool": 96,
         "multimodal_ocr": 92
       },
       "benchmark_sources": [
@@ -545,7 +586,7 @@
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": null,
-      "notes": "前沿复杂推理与战略分析顶级闭源 API，适合允许脱敏出域的低频高价值复杂 Agent 任务。"
+      "notes": "前沿复杂推理、架构设计与高频 AI Coding 顶级闭源 API（支持 Cached Input 折扣），与 Claude 互为最佳跨厂商主备。"
     },
     {
       "model_id": "gemini-2.5-pro-api",
@@ -576,7 +617,7 @@
       },
       "benchmarks": {
         "reasoning": 96,
-        "coding": 93,
+        "coding": 92,
         "chinese_long_context": 95,
         "anti_hallucination": 90,
         "instruction_tool": 93,
