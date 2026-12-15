@@ -8,7 +8,8 @@ import {
 } from "@/engine";
 import { ScenarioSelector } from "@/components/workbench/ScenarioSelector";
 import { WorkloadControls } from "@/components/workbench/WorkloadControls";
-import { MultiWorkloadBar } from "@/components/workbench/MultiWorkloadBar";
+import { MultiWorkloadBar, MAX_SUB_WORKLOADS } from "@/components/workbench/MultiWorkloadBar";
+import { FullProposalModal } from "@/components/workbench/FullProposalModal";
 import { ExportToolbar } from "@/components/workbench/ExportToolbar";
 import { PrimaryRecommendationCard } from "@/components/workbench/PrimaryRecommendationCard";
 import { ParetoComparison } from "@/components/workbench/ParetoComparison";
@@ -30,6 +31,7 @@ export default function App() {
   ]);
   const [activeId, setActiveId] = useState<string>("wl_1");
   const [expertMode, setExpertMode] = useState<boolean>(false);
+  const [showFullProposal, setShowFullProposal] = useState<boolean>(false);
 
   const summary = useMemo(
     () => evaluateMultiWorkloads(workloads, registries),
@@ -64,6 +66,7 @@ export default function App() {
   };
 
   const handleAddSubWorkload = () => {
+    if (workloads.length >= MAX_SUB_WORKLOADS) return;
     const nextIdx = workloads.length + 1;
     // 默认选择一套互补场景（如当前为合同深审，添加批量初筛或智能客服，方便体验 L1+L3 级联组合）
     const nextScenario =
@@ -180,6 +183,7 @@ export default function App() {
               onSelect={setActiveId}
               onAdd={handleAddSubWorkload}
               onRemove={handleRemoveSubWorkload}
+              onOpenFullProposal={() => setShowFullProposal(true)}
             />
 
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -240,6 +244,13 @@ export default function App() {
           </>
         )}
       </main>
+
+      <FullProposalModal
+        open={showFullProposal}
+        onClose={() => setShowFullProposal(false)}
+        summary={summary}
+        registries={registries}
+      />
     </div>
   );
 }

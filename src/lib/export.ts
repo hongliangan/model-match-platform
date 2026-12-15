@@ -305,6 +305,90 @@ function renderSingleWorkloadMarkdown(
   return lines.join("\n");
 }
 
+export interface AscendProcurementItem {
+  chip_id: string;
+  display_name: string;
+  vram_gb: number;
+  memory_type: string;
+  total_cards: number;
+  workloads: string[];
+}
+
+/**
+ * 跨多子环节汇总昇腾硬件采购清单（按芯片型号聚合卡数，精确拆分 950PR + 950DT 异构 1:1 配比）。
+ */
+export function aggregateAscendProcurement(
+  summary: MultiWorkloadSummary,
+): AscendProcurementItem[] {
+  const map = new Map<string, AscendProcurementItem>();
+
+  const addCards = (
+    chipId: string,
+    displayName: string,
+    vramGb: number,
+    memoryType: string,
+    cards: number,
+    workloadName: string,
+  ) => {
+    if (cards <= 0) return;
+    const existing = map.get(chipId);
+    if (existing) {
+      existing.total_cards += cards;
+      if (!existing.workloads.includes(workloadName)) {
+        existing.workloads.push(workloadName);
+      }
+    } else {
+      map.set(chipId, {
+        chip_id: chipId,
+        display_name: displayName,
+        vram_gb: vramGb,
+        memory_type: memoryType,
+        total_cards: cards,
+        workloads: [workloadName],
+      });
+    }
+  };
+
+  for (const res of summary.results) {
+    if (!res.deployment || res.deployment.mode === "pure_maas") continue;
+    const sizing =
+      res.deployment.primary_private_candidate?.ascend_sizing ??
+      res.primary?.ascend_sizing;
+    if (!sizing) continue;
+
+    if (sizing.partner_sku && sizing.pd_mode === "heterogeneous_1to1_950") {
+      // 异构 1:1：partner_sku 承担 Prefill，primary_sku 承担 Decode
+      addCards(
+        sizing.partner_sku.chip_id,
+        sizing.partner_sku.display_name,
+        sizing.partner_sku.vram_gb,
+        sizing.partner_sku.memory_type,
+        sizing.prefill_cards,
+        res.workload.name,
+      );
+      addCards(
+        sizing.primary_sku.chip_id,
+        sizing.primary_sku.display_name,
+        sizing.primary_sku.vram_gb,
+        sizing.primary_sku.memory_type,
+        sizing.decode_cards,
+        res.workload.name,
+      );
+    } else {
+      addCards(
+        sizing.primary_sku.chip_id,
+        sizing.primary_sku.display_name,
+        sizing.primary_sku.vram_gb,
+        sizing.primary_sku.memory_type,
+        sizing.recommended_cards,
+        res.workload.name,
+      );
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => b.total_cards - a.total_cards);
+}
+
 /**
  * 生成排版规范的 Markdown 《混合大模型与算力配置建议书》（PRD 模块 C - P0）。
  */
@@ -333,6 +417,47 @@ export function buildMarkdownProposal(
     lines.push(`- **私有化昇腾算力总卡数**：${summary.total_ascend_cards} 卡`);
   }
   lines.push("");
+
+  // 全项目子环节汇总表（多环节时一目了然）
+  if (summary.results.length > 1) {
+    lines.push("### 全项目子环节配置汇总表");
+    lines.push("");
+    lines.push("| 序号 | 子环节名称 | 部署形态 | 主推模型 | 昇腾算力 / 计费 | 预估月成本 |");
+    lines.push("| :--- | :--- | :--- | :--- | :--- | :--- |");
+    summary.results.forEach((res, idx) => {
+      if (!res.primary || !res.deployment) {
+        lines.push(`| #${idx + 1} | ${res.workload.name} | 约束过严（无候选） | — | — | — |`);
+        return;
+      }
+      const dep = res.deployment;
+      const priv = dep.primary_private_candidate?.ascend_sizing ?? res.primary.ascend_sizing;
+      const computeLabel =
+        dep.mode === "pure_maas"
+          ? "按量 MaaS API"
+          : priv
+            ? `${priv.partner_sku ? `${priv.partner_sku.display_name}+${priv.primary_sku.display_name}` : priv.primary_sku.display_name}（${priv.recommended_cards} 卡）`
+            : "私有化部署";
+      lines.push(
+        `| #${idx + 1} | ${res.workload.name} | ${dep.mode_label} | ${res.primary.model.display_name} | ${computeLabel} | ${fmtCny(dep.estimated_monthly_cost_cny)}/月 |`,
+      );
+    });
+    lines.push("");
+  }
+
+  // 昇腾硬件采购汇总清单
+  const procurement = aggregateAscendProcurement(summary);
+  if (procurement.length > 0) {
+    lines.push("### 昇腾硬件采购汇总清单");
+    lines.push("");
+    lines.push("| 芯片型号 | 显存与介质 | 汇总卡数 | 涉及业务环节 |");
+    lines.push("| :--- | :--- | :--- | :--- |");
+    for (const item of procurement) {
+      lines.push(
+        `| ${item.display_name} | ${item.vram_gb}GB ${item.memory_type} | **${item.total_cards} 卡** | ${item.workloads.join("、")} |`,
+      );
+    }
+    lines.push("");
+  }
 
   summary.results.forEach((res, idx) => {
     lines.push(renderSingleWorkloadMarkdown(res, idx, summary.results.length));

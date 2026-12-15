@@ -5,6 +5,7 @@ import {
   evaluateMultiWorkloads,
 } from "@/engine";
 import {
+  aggregateAscendProcurement,
   buildMarkdownProposal,
   buildRoutingPolicyJson,
 } from "./export";
@@ -24,6 +25,28 @@ describe("M4 导出模块与价格同步校验", () => {
     expect(md).toContain("为什么淘汰其他热门模型");
     expect(md).toContain("触发涉密数据不出域红线");
     expect(md).toContain("95%");
+    expect(md).not.toContain("NaN");
+  });
+
+  it("多子环节完整方案（7 个环节并行）正确汇总总表与昇腾采购清单且卡数严格对齐", () => {
+    const workloads = registries.scenariosPresets.scenarios.map((sc, idx) =>
+      createWorkloadFromScenario(sc, `wl_multi_${idx + 1}`),
+    );
+    const summary = evaluateMultiWorkloads(workloads, registries);
+    const procurement = aggregateAscendProcurement(summary);
+    const aggregatedTotalCards = procurement.reduce(
+      (acc, item) => acc + item.total_cards,
+      0,
+    );
+
+    expect(summary.results).toHaveLength(7);
+    expect(aggregatedTotalCards).toBe(summary.total_ascend_cards);
+    expect(procurement.length).toBeGreaterThan(0);
+
+    const md = buildMarkdownProposal(summary, registries);
+    expect(md).toContain("### 全项目子环节配置汇总表");
+    expect(md).toContain("### 昇腾硬件采购汇总清单");
+    expect(md).toContain("## 环节 7：");
     expect(md).not.toContain("NaN");
   });
 
