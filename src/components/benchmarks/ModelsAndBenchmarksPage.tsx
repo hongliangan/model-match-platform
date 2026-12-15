@@ -26,12 +26,32 @@ interface ModelsAndBenchmarksPageProps {
   registries: ValidatedRegistries;
 }
 
-type ModelFilter = "all" | "open_weight" | "domestic_maas" | "overseas_maas";
+type ModelFilter =
+  | "all"
+  | "economic_small"
+  | "open_weight"
+  | "domestic_maas"
+  | "overseas_maas";
+
+function isEconomicSmallModel(m: ModelEntry): boolean {
+  if (m.tier_group === "open_lightweight") return true;
+  if (m.is_open_weight && m.total_params_b !== null && m.total_params_b <= 14) {
+    return true;
+  }
+  if (
+    !m.is_open_weight &&
+    m.api_pricing_cny_per_m !== null &&
+    m.api_pricing_cny_per_m.input <= 2.5
+  ) {
+    return true;
+  }
+  return false;
+}
 
 const TIER_LABELS: Record<ModelEntry["tier_group"], string> = {
   open_flagship_moe: "开源旗舰 MoE",
   open_mid_dense: "开源主力/中等",
-  open_lightweight: "开源轻量",
+  open_lightweight: "开源轻量（≤14B）",
   domestic_maas: "国内 MaaS API",
   overseas_maas: "海外 MaaS API",
 };
@@ -115,7 +135,9 @@ export function ModelsAndBenchmarksPage({
     let open = 0;
     let domesticMaas = 0;
     let overseasMaas = 0;
+    let economicSmall = 0;
     for (const m of modelsRegistry.models) {
+      if (isEconomicSmallModel(m)) economicSmall += 1;
       if (m.is_open_weight) open += 1;
       else if (m.tier_group === "domestic_maas") domesticMaas += 1;
       else overseasMaas += 1;
@@ -125,12 +147,16 @@ export function ModelsAndBenchmarksPage({
       open,
       domesticMaas,
       overseasMaas,
+      economicSmall,
     };
   }, [modelsRegistry.models]);
 
   const filteredModels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return modelsRegistry.models.filter((m) => {
+      if (modelFilter === "economic_small" && !isEconomicSmallModel(m)) {
+        return false;
+      }
       if (modelFilter === "open_weight" && !m.is_open_weight) return false;
       if (modelFilter === "domestic_maas" && m.tier_group !== "domestic_maas") {
         return false;
@@ -521,6 +547,10 @@ export function ModelsAndBenchmarksPage({
               {(
                 [
                   { id: "all", label: `全部模型 (${counts.total})` },
+                  {
+                    id: "economic_small",
+                    label: `小体量经济模型 (${counts.economicSmall})`,
+                  },
                   { id: "open_weight", label: `开源可私有化 (${counts.open})` },
                   {
                     id: "domestic_maas",

@@ -17,14 +17,14 @@ import {
 describe("M1 数据契约与 Zod 校验器", () => {
   it("四份注册表全量通过 Zod 强类型校验", () => {
     const registries = loadAllRegistries();
-    expect(registries.modelsRegistry.models).toHaveLength(20);
+    expect(registries.modelsRegistry.models).toHaveLength(26);
     expect(registries.hardwareRegistry.skus).toHaveLength(5);
     expect(registries.scenariosPresets.scenarios).toHaveLength(7);
-    expect(registries.benchmarksTop10.leaderboards).toHaveLength(9);
+    expect(registries.benchmarksTop10.leaderboards).toHaveLength(10);
   });
 
-  describe("models_registry.json（20 个 2026-12 最新标杆模型）", () => {
-    it("严格按 5 个能力与部署分组覆盖 20 个标杆模型", () => {
+  describe("models_registry.json（26 个 2026-12 最新标杆与经济小体量模型）", () => {
+    it("严格按 5 个能力与部署分组覆盖 26 个标杆模型（含 5 款 ≤14B 开源轻量与极低价 API）", () => {
       const { models } = loadModelsRegistry();
       const counts = models.reduce<Record<string, number>>((acc, m) => {
         acc[m.tier_group] = (acc[m.tier_group] ?? 0) + 1;
@@ -34,9 +34,9 @@ describe("M1 数据契约与 Zod 校验器", () => {
       expect(counts).toEqual({
         open_flagship_moe: 5,
         open_mid_dense: 3,
-        open_lightweight: 2,
-        domestic_maas: 4,
-        overseas_maas: 6,
+        open_lightweight: 5,
+        domestic_maas: 5,
+        overseas_maas: 8,
       });
     });
 
@@ -79,13 +79,13 @@ describe("M1 数据契约与 Zod 校验器", () => {
     });
   });
 
-  describe("benchmarks_top10.json（9 大最新权威 Benchmark Top 10）", () => {
+  describe("benchmarks_top10.json（10 大最新权威 Benchmark Top 10）", () => {
     it("每个榜单严格包含 1..10 排名，且所有 linked_model_id 均存在于模型注册表", () => {
       const top10Registry = loadBenchmarksTop10();
       const { models } = loadModelsRegistry();
       const modelIds = new Set(models.map((m) => m.model_id));
 
-      expect(top10Registry.leaderboards).toHaveLength(9);
+      expect(top10Registry.leaderboards).toHaveLength(10);
 
       let linkedCount = 0;
       for (const lb of top10Registry.leaderboards) {

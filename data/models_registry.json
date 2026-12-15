@@ -487,6 +487,201 @@
       "notes": "7.6B 极轻量票据/表单批量 OCR 专用视觉模型，单卡昇腾 910B 32G 离线吞吐成本极低。"
     },
     {
+      "model_id": "qwen3-8b",
+      "display_name": "Qwen3-8B（8B 经济高密低幻觉标杆）",
+      "provider": "Alibaba Qwen",
+      "tier_group": "open_lightweight",
+      "is_open_weight": true,
+      "region": "domestic",
+      "domestic_chip_support": "full",
+      "architecture": "dense",
+      "total_params_b": 8.2,
+      "active_params_b": 8.2,
+      "max_context_k": 128,
+      "supports_vision": false,
+      "supports_tool_calling": true,
+      "min_vram_gb_fp16": 18,
+      "min_vram_gb_fp8": 10,
+      "min_vram_gb_int4": 6,
+      "default_quantization": "FP8",
+      "api_pricing_cny_per_m": null,
+      "latency_profile": {
+        "ttft_ms_p50": 135,
+        "tps_p50": 185,
+        "rate_limit_risk": "none"
+      },
+      "benchmarks": {
+        "reasoning": 72,
+        "coding": 70,
+        "chinese_long_context": 81,
+        "anti_hallucination": 95.2,
+        "instruction_tool": 80,
+        "multimodal_ocr": null
+      },
+      "raw_benchmarks": {
+        "reasoning_raw": "8B 经济轻量通用推理",
+        "coding_raw": "轻量脚本与 SQL 生成",
+        "chinese_long_context_raw": "128K 中文高并发客服与 RAG 经济主力",
+        "anti_hallucination_raw": "Vectara HHEM-2.3 #10 (95.2%, 幻觉仅 4.8%)",
+        "instruction_tool_raw": "意图路由、标签分类与结构化抽取",
+        "multimodal_ocr_raw": null
+      },
+      "benchmark_sources": [
+        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
+        { "name": "OpenCompass", "url": "https://github.com/open-compass/opencompass" }
+      ],
+      "data_updated_at": "2026-12-14",
+      "recommended_ascend_sku": "910b_32g",
+      "notes": "8.2B 极经济开源小模型，Vectara HHEM-2.3 位列全球 Top 10（95.2% 事实一致性），单张昇腾 910B 32G 即可跑高并发多副本，客服/RAG/分类初筛极具成本优势。"
+    },
+    {
+      "model_id": "spark-x2.6-4b",
+      "display_name": "Spark-X2.6-4B（4B 端侧与工具调用经济 #1）",
+      "provider": "SparkLLM",
+      "tier_group": "open_lightweight",
+      "is_open_weight": true,
+      "region": "domestic",
+      "domestic_chip_support": "full",
+      "architecture": "dense",
+      "total_params_b": 4.1,
+      "active_params_b": 4.1,
+      "max_context_k": 1000,
+      "supports_vision": false,
+      "supports_tool_calling": true,
+      "min_vram_gb_fp16": 9,
+      "min_vram_gb_fp8": 5,
+      "min_vram_gb_int4": 3,
+      "default_quantization": "FP16",
+      "api_pricing_cny_per_m": null,
+      "latency_profile": {
+        "ttft_ms_p50": 95,
+        "tps_p50": 260,
+        "rate_limit_risk": "none"
+      },
+      "benchmarks": {
+        "reasoning": 71,
+        "coding": 71,
+        "chinese_long_context": 80,
+        "anti_hallucination": null,
+        "instruction_tool": 85,
+        "multimodal_ocr": null
+      },
+      "raw_benchmarks": {
+        "reasoning_raw": "BenchLM SLM <10B #1 (Overall 39.8, 4.1B Apache-2.0)",
+        "coding_raw": "BenchLM SLM Coding 38.6",
+        "chinese_long_context_raw": "1M 上下文（滑动窗口注意力，4-bit 仅 2.1GB）",
+        "anti_hallucination_raw": null,
+        "instruction_tool_raw": "BFCL v4 #7 (71.8%) · BenchLM SLM Agentic 44.7",
+        "multimodal_ocr_raw": null
+      },
+      "benchmark_sources": [
+        { "name": "BenchLM Small Models", "url": "https://benchlm.ai/best/small-language-models" },
+        { "name": "BFCL v4", "url": "https://benchlm.ai/benchmarks/bfcl-v4" }
+      ],
+      "data_updated_at": "2026-12-14",
+      "recommended_ascend_sku": "910b_32g",
+      "notes": "4.1B 超轻量模型（Apache-2.0，FP8 仅 5GB），位列 BenchLM 10B 以下小模型总榜 #1 与 BFCL v4 函数调用 #7（71.8%），极低成本实现意图路由、Agent 轻量工具调用与端侧部署。"
+    },
+    {
+      "model_id": "gemma-4-e4b",
+      "display_name": "Gemma 4 E4B（8B/4.5B 轻量多模态经济模型）",
+      "provider": "Google",
+      "tier_group": "open_lightweight",
+      "is_open_weight": true,
+      "region": "overseas",
+      "domestic_chip_support": "full",
+      "architecture": "dense",
+      "total_params_b": 8.0,
+      "active_params_b": 4.5,
+      "max_context_k": 128,
+      "supports_vision": true,
+      "supports_tool_calling": true,
+      "min_vram_gb_fp16": 18,
+      "min_vram_gb_fp8": 10,
+      "min_vram_gb_int4": 5,
+      "default_quantization": "FP8",
+      "api_pricing_cny_per_m": null,
+      "latency_profile": {
+        "ttft_ms_p50": 120,
+        "tps_p50": 210,
+        "rate_limit_risk": "none"
+      },
+      "benchmarks": {
+        "reasoning": 70,
+        "coding": 68,
+        "chinese_long_context": 76,
+        "anti_hallucination": null,
+        "instruction_tool": 81,
+        "multimodal_ocr": 82
+      },
+      "raw_benchmarks": {
+        "reasoning_raw": "BenchLM SLM Overall 33.8 (Apache-2.0, 4.5B effective)",
+        "coding_raw": "BenchLM SLM Coding 33.6",
+        "chinese_long_context_raw": "128K 上下文 · 4-bit 权重仅 4.0GB",
+        "anti_hallucination_raw": null,
+        "instruction_tool_raw": "MultiChallenge SLM #2 (43.2%)",
+        "multimodal_ocr_raw": "原生轻量多模态视觉与文档抽取"
+      },
+      "benchmark_sources": [
+        { "name": "BenchLM Small Models", "url": "https://benchlm.ai/best/small-language-models" },
+        { "name": "BenchLM MultiChallenge SLM", "url": "https://benchlm.ai/benchmarks/scale-multichallenge-small" }
+      ],
+      "data_updated_at": "2026-12-14",
+      "recommended_ascend_sku": "910b_32g",
+      "notes": "Google Apache-2.0 轻量多模态模型（总参 8B / 有效 4.5B），MultiChallenge 小模型榜 #2（43.2%），单卡 910B 32G 即可承担海量票据 OCR、图表解析与离线文档加工。"
+    },
+    {
+      "model_id": "qwen3.5-flash-api",
+      "display_name": "通义千问 Qwen3.5 Flash（国内极低价经济 API）",
+      "provider": "Alibaba Cloud",
+      "tier_group": "domestic_maas",
+      "is_open_weight": false,
+      "region": "domestic",
+      "domestic_chip_support": "partial",
+      "architecture": "unknown",
+      "total_params_b": null,
+      "active_params_b": null,
+      "max_context_k": 1000,
+      "supports_vision": true,
+      "supports_tool_calling": true,
+      "min_vram_gb_fp16": null,
+      "min_vram_gb_fp8": null,
+      "min_vram_gb_int4": null,
+      "default_quantization": null,
+      "api_pricing_cny_per_m": {
+        "input": 0.72,
+        "output": 2.88
+      },
+      "latency_profile": {
+        "ttft_ms_p50": 260,
+        "tps_p50": 240,
+        "rate_limit_risk": "low"
+      },
+      "benchmarks": {
+        "reasoning": 79,
+        "coding": 77,
+        "chinese_long_context": 87,
+        "anti_hallucination": null,
+        "instruction_tool": 83,
+        "multimodal_ocr": 83
+      },
+      "raw_benchmarks": {
+        "reasoning_raw": "BenchLM Alibaba API 定价 $0.10/$0.40 (1M)",
+        "coding_raw": "高频初筛、轻量脚本与表单转换",
+        "chinese_long_context_raw": "1M 中文长上下文 · ¥0.72/¥2.88 每百万 Token",
+        "anti_hallucination_raw": null,
+        "instruction_tool_raw": "高并发 JSON 抽取、客服溢出与路由",
+        "multimodal_ocr_raw": "支持批量票据/文档视觉抽取"
+      },
+      "benchmark_sources": [
+        { "name": "BenchLM Alibaba Pricing", "url": "https://benchlm.ai/alibaba/api-pricing" },
+        { "name": "BenchLM Best Value", "url": "https://benchlm.ai/best/best-value-overall" }
+      ],
+      "data_updated_at": "2026-12-14",
+      "recommended_ascend_sku": null,
+      "notes": "阿里云极低价 Flash API（$0.10/$0.40，约 ¥0.72/¥2.88 每百万 Token），支持 1M 上下文与视觉理解，高并发客服潮汐溢出与离线大批量文档清洗首选国内经济 API。"
+    },
+    {
       "model_id": "step-5-api",
       "display_name": "阶跃星辰 Step 5（国内 MaaS · 中文榜 #1）",
       "provider": "StepFun (阶跃星辰)",
@@ -1003,6 +1198,108 @@
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": null,
       "notes": "Google 2026-12 极速轻量旗舰（$1.50/$7.50，196 tok/s，1M 上下文），高并发在线交互与低延迟多模态批处理性价比标杆。"
+    },
+    {
+      "model_id": "gpt-5.4-nano-api",
+      "display_name": "OpenAI GPT-5.4 Nano（海外极低价抗幻觉 #2）",
+      "provider": "OpenAI",
+      "tier_group": "overseas_maas",
+      "is_open_weight": false,
+      "region": "overseas",
+      "domestic_chip_support": "none",
+      "architecture": "unknown",
+      "total_params_b": null,
+      "active_params_b": null,
+      "max_context_k": 400,
+      "supports_vision": true,
+      "supports_tool_calling": true,
+      "min_vram_gb_fp16": null,
+      "min_vram_gb_fp8": null,
+      "min_vram_gb_int4": null,
+      "default_quantization": null,
+      "api_pricing_cny_per_m": {
+        "input": 1.44,
+        "output": 9.0
+      },
+      "latency_profile": {
+        "ttft_ms_p50": 280,
+        "tps_p50": 220,
+        "rate_limit_risk": "low"
+      },
+      "benchmarks": {
+        "reasoning": 80,
+        "coding": 78,
+        "chinese_long_context": 83,
+        "anti_hallucination": 96.9,
+        "instruction_tool": 85,
+        "multimodal_ocr": 84
+      },
+      "raw_benchmarks": {
+        "reasoning_raw": "OpenAI Nano 经济档 ($0.20/$1.25, 400K)",
+        "coding_raw": "轻量脚本、代码注释与单测初筛",
+        "chinese_long_context_raw": "400K 上下文 · 极低成本文档摘要",
+        "anti_hallucination_raw": "Vectara HHEM-2.3 #2 (96.9%, 幻觉 3.1%, 回答率 100%)",
+        "instruction_tool_raw": "原生 JSON Schema 与结构化抽取",
+        "multimodal_ocr_raw": "BenchLM Best Value Multimodal Top 20"
+      },
+      "benchmark_sources": [
+        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
+        { "name": "BenchLM Best Value Multimodal", "url": "https://benchlm.ai/best/best-value-multimodal" }
+      ],
+      "data_updated_at": "2026-12-14",
+      "recommended_ascend_sku": null,
+      "notes": "OpenAI 极低价经济小模型 API（$0.20/$1.25，约 ¥1.44/¥9.00），在 Vectara HHEM-2.3 抗幻觉榜高居全球 #2（96.9%），非涉密客服与 RAG 摘要极致性价比。"
+    },
+    {
+      "model_id": "gemini-2.5-flash-lite-api",
+      "display_name": "Google Gemini 2.5 Flash-Lite（海外极低价抗幻觉 #3）",
+      "provider": "Google",
+      "tier_group": "overseas_maas",
+      "is_open_weight": false,
+      "region": "overseas",
+      "domestic_chip_support": "none",
+      "architecture": "unknown",
+      "total_params_b": null,
+      "active_params_b": null,
+      "max_context_k": 1000,
+      "supports_vision": true,
+      "supports_tool_calling": true,
+      "min_vram_gb_fp16": null,
+      "min_vram_gb_fp8": null,
+      "min_vram_gb_int4": null,
+      "default_quantization": null,
+      "api_pricing_cny_per_m": {
+        "input": 0.72,
+        "output": 2.88
+      },
+      "latency_profile": {
+        "ttft_ms_p50": 210,
+        "tps_p50": 290,
+        "rate_limit_risk": "low"
+      },
+      "benchmarks": {
+        "reasoning": 78,
+        "coding": 75,
+        "chinese_long_context": 84,
+        "anti_hallucination": 96.7,
+        "instruction_tool": 83,
+        "multimodal_ocr": 84
+      },
+      "raw_benchmarks": {
+        "reasoning_raw": "Google 最低标准价 ($0.10/$0.40, Batch 再享 5 折)",
+        "coding_raw": "高频批量抽取与轻量代码辅助",
+        "chinese_long_context_raw": "1M 上下文 · 290 tok/s 极速吐字",
+        "anti_hallucination_raw": "Vectara HHEM-2.3 #3 (96.7%, 幻觉 3.3%, 回答率 99.5%)",
+        "instruction_tool_raw": "高并发多轮客服与结构化抽取",
+        "multimodal_ocr_raw": "原生视觉票据/PDF 批量离线处理"
+      },
+      "benchmark_sources": [
+        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
+        { "name": "BenchLM Google Pricing", "url": "https://benchlm.ai/google/api-pricing" }
+      ],
+      "data_updated_at": "2026-12-14",
+      "recommended_ascend_sku": null,
+      "notes": "Google 极低价 Flash-Lite API（$0.10/$0.40，约 ¥0.72/¥2.88，Batch 离线再享 5 折），Vectara 抗幻觉全球 #3（96.7%）+ 290 tok/s，海量票据清洗与高并发客服潮汐溢出首选。"
     }
   ]
 }

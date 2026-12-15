@@ -308,10 +308,10 @@ export function estimateAscendCompute(
       1.15)
     : 1.0;
 
-  // 5. 单卡基准吞吐（按激活参数与量化系数折算）
+  // 5. 单卡基准吞吐（按激活参数与量化系数折算，充分体现 3B–8B 小体量与低激活 MoE 的高吞吐经济性）
   const singleCardBaseTps =
     primarySku.base_tokens_per_sec_70b_equiv *
-    (70 / Math.max(activeParamsB, 7)) *
+    (70 / Math.max(activeParamsB, 3)) *
     QUANT_SPEED_MULTIPLIER[quantization];
 
   // 6. 卡数估算：先算不开启 PD 的基线混部卡数，用于判断是否属于"单机即可吃满的小流量"

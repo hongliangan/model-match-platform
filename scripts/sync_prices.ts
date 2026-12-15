@@ -22,6 +22,7 @@ const OPENROUTER_MODEL_MAP: Record<string, string[]> = {
     "deepseek/deepseek-chat",
   ],
   "qwen4-max-api": ["qwen/qwen4-max", "qwen/qwen-max"],
+  "qwen3.5-flash-api": ["qwen/qwen3.5-flash", "qwen/qwen-turbo"],
   "step-5-api": ["stepfun/step-5", "stepfun/step-3"],
   "glm-5.4-api": ["z-ai/glm-5.4", "z-ai/glm-5"],
   "gpt-6.3-astra-api": ["openai/gpt-6.3-astra", "openai/gpt-6.3"],
@@ -38,6 +39,11 @@ const OPENROUTER_MODEL_MAP: Record<string, string[]> = {
   "gemini-4-hydrogen-api": [
     "google/gemini-4-hydrogen",
     "google/gemini-2.5-flash",
+  ],
+  "gpt-5.4-nano-api": ["openai/gpt-5.4-nano", "openai/gpt-4o-mini"],
+  "gemini-2.5-flash-lite-api": [
+    "google/gemini-2.5-flash-lite",
+    "google/gemini-2.5-flash-lite-preview",
   ],
 };
 

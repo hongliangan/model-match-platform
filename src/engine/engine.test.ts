@@ -390,5 +390,25 @@ describe("M2 核心决策引擎单元测试", () => {
         baseRes.primary!.ascend_sizing!.recommended_cards,
       );
     });
+
+    it("经济性原则：轻量批量票据与高并发客服优先选用小体量/极低价模型，避免大炮打蚊子", () => {
+      // 1) 涉密批量票据 OCR（alpha=0.15）：主推 ≤14B 轻量多模态模型，单机 910B 32G 少卡搞定
+      const wlOcrPrivate = getScenarioWorkload("batch_ocr_processing");
+      wlOcrPrivate.constraints.strict_data_residency = true;
+      const ocrRes = evaluateWorkload(wlOcrPrivate, registries);
+      expect(ocrRes.has_empty_pool).toBe(false);
+      expect(ocrRes.primary!.model.total_params_b).toBeLessThanOrEqual(14);
+      expect(ocrRes.primary!.ascend_sizing?.primary_sku.chip_id).toBe("910b_32g");
+      expect(ocrRes.primary!.ascend_sizing?.recommended_cards).toBeLessThanOrEqual(4);
+
+      // 2) 允许出域高并发客服（alpha=0.20）：主推极低价经济 API 或轻量模型，绝不选用高价旗舰
+      const wlCs = getScenarioWorkload("high_concurrency_cs");
+      const csRes = evaluateWorkload(wlCs, registries);
+      expect(csRes.has_empty_pool).toBe(false);
+      expect(["gpt-6.3-astra-api", "claude-fable-5.2-api"]).not.toContain(
+        csRes.primary!.model.model_id,
+      );
+      expect(csRes.primary!.effective_unit_price_cny_per_m).toBeLessThanOrEqual(5);
+    });
   });
 });

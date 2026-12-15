@@ -112,7 +112,7 @@
         { "rank": 4, "model_name": "BTL-4", "provider": "Bad Theory Labs", "raw_score": 73.5, "score_display": "73.5%", "is_open_weight": true, "context_label": "262K", "price_or_note": "开源权重", "linked_model_id": null },
         { "rank": 5, "model_name": "Ling 3.0 Flash", "provider": "InclusionAI", "raw_score": 73.0, "score_display": "73.0%", "is_open_weight": true, "context_label": "262K", "price_or_note": "124B MoE (5.1B active) · MIT", "linked_model_id": null },
         { "rank": 6, "model_name": "Qwen3.7 Plus", "provider": "Alibaba", "raw_score": 72.9, "score_display": "72.9%", "is_open_weight": false, "context_label": "1M", "price_or_note": "阿里通义 Plus", "linked_model_id": null },
-        { "rank": 7, "model_name": "Spark-X2.6-4B", "provider": "SparkLLM", "raw_score": 71.8, "score_display": "71.8%", "is_open_weight": true, "context_label": "1M", "price_or_note": "4.1B 轻量端侧工具模型", "linked_model_id": null },
+        { "rank": 7, "model_name": "Spark-X2.6-4B", "provider": "SparkLLM", "raw_score": 71.8, "score_display": "71.8%", "is_open_weight": true, "context_label": "1M", "price_or_note": "4.1B 轻量端侧工具模型 · 10B 以下总榜 #1", "linked_model_id": "spark-x2.6-4b" },
         { "rank": 8, "model_name": "LFM3-1.7B", "provider": "LiquidAI", "raw_score": 71.4, "score_display": "71.4%", "is_open_weight": true, "context_label": "256K", "price_or_note": "1.7B 极轻量端侧模型", "linked_model_id": null },
         { "rank": 9, "model_name": "Pokee-Isaac 28B", "provider": "Pokee AI", "raw_score": 70.9, "score_display": "70.9%", "is_open_weight": false, "context_label": "128K", "price_or_note": "28B 专用工具模型", "linked_model_id": null },
         { "rank": 10, "model_name": "Kimi K2.5", "provider": "Moonshot AI", "raw_score": 68.3, "score_display": "68.3%", "is_open_weight": true, "context_label": "256K", "price_or_note": "1000B MoE (32B active)", "linked_model_id": null }
@@ -130,15 +130,15 @@
       "description": "基于 7,700+ 跨行业（金融/医疗/法律/新闻）非公开文档摘要评测的 HHEM-2.3 事实一致性率（越高越少幻觉），直接反映企业 RAG 忠实度。",
       "top10": [
         { "rank": 1, "model_name": "antgroup/finix_s1_32b", "provider": "Ant Group", "raw_score": 98.2, "score_display": "98.2% (幻觉 1.8%)", "is_open_weight": true, "context_label": "128K", "price_or_note": "回答率 99.5% · 金融防幻觉标杆", "linked_model_id": null },
-        { "rank": 2, "model_name": "openai/gpt-5.4-nano", "provider": "OpenAI", "raw_score": 96.9, "score_display": "96.9% (幻觉 3.1%)", "is_open_weight": false, "context_label": "400K", "price_or_note": "回答率 100.0%", "linked_model_id": null },
-        { "rank": 3, "model_name": "google/gemini-2.5-flash-lite", "provider": "Google", "raw_score": 96.7, "score_display": "96.7% (幻觉 3.3%)", "is_open_weight": false, "context_label": "1M", "price_or_note": "回答率 99.5%", "linked_model_id": null },
-        { "rank": 4, "model_name": "microsoft/Phi-4", "provider": "Microsoft", "raw_score": 96.3, "score_display": "96.3% (幻觉 3.7%)", "is_open_weight": true, "context_label": "16K", "price_or_note": "回答率 80.7%", "linked_model_id": null },
+        { "rank": 2, "model_name": "openai/gpt-5.4-nano", "provider": "OpenAI", "raw_score": 96.9, "score_display": "96.9% (幻觉 3.1%)", "is_open_weight": false, "context_label": "400K", "price_or_note": "$0.20 / $1.25 · 极低价高忠实度（回答率 100%）", "linked_model_id": "gpt-5.4-nano-api" },
+        { "rank": 3, "model_name": "google/gemini-2.5-flash-lite", "provider": "Google", "raw_score": 96.7, "score_display": "96.7% (幻觉 3.3%)", "is_open_weight": false, "context_label": "1M", "price_or_note": "$0.10 / $0.40 · 超低价极速抗幻觉（回答率 99.5%）", "linked_model_id": "gemini-2.5-flash-lite-api" },
+        { "rank": 4, "model_name": "microsoft/Phi-4", "provider": "Microsoft", "raw_score": 96.3, "score_display": "96.3% (幻觉 3.7%)", "is_open_weight": true, "context_label": "16K", "price_or_note": "14.7B MIT · 回答率 80.7%", "linked_model_id": null },
         { "rank": 5, "model_name": "meta-llama/Llama-3.3-70B-Instruct", "provider": "Meta", "raw_score": 95.9, "score_display": "95.9% (幻觉 4.1%)", "is_open_weight": true, "context_label": "128K", "price_or_note": "回答率 99.5%", "linked_model_id": null },
         { "rank": 6, "model_name": "deepseek-ai/DeepSeek-V4.1-Flash", "provider": "DeepSeek", "raw_score": 95.8, "score_display": "95.8% (幻觉 4.2%)", "is_open_weight": true, "context_label": "1M", "price_or_note": "回答率 99.9% · 开源综合 #1 兼低幻觉", "linked_model_id": "deepseek-v4.1-flash" },
         { "rank": 7, "model_name": "snowflake/snowflake-arctic-instruct", "provider": "Snowflake", "raw_score": 95.7, "score_display": "95.7% (幻觉 4.3%)", "is_open_weight": true, "context_label": "4K", "price_or_note": "回答率 62.7%", "linked_model_id": null },
         { "rank": 8, "model_name": "google/gemma-3-12b-it", "provider": "Google", "raw_score": 95.6, "score_display": "95.6% (幻觉 4.4%)", "is_open_weight": true, "context_label": "128K", "price_or_note": "回答率 97.4%", "linked_model_id": null },
         { "rank": 9, "model_name": "mistralai/mistral-large-2411", "provider": "Mistral AI", "raw_score": 95.5, "score_display": "95.5% (幻觉 4.5%)", "is_open_weight": true, "context_label": "128K", "price_or_note": "回答率 99.9%", "linked_model_id": null },
-        { "rank": 10, "model_name": "qwen/qwen3-8b", "provider": "Alibaba Qwen", "raw_score": 95.2, "score_display": "95.2% (幻觉 4.8%)", "is_open_weight": true, "context_label": "128K", "price_or_note": "回答率 99.9% · Qwen3-14B 为 94.6%", "linked_model_id": null }
+        { "rank": 10, "model_name": "qwen/qwen3-8b", "provider": "Alibaba Qwen", "raw_score": 95.2, "score_display": "95.2% (幻觉 4.8%)", "is_open_weight": true, "context_label": "128K", "price_or_note": "8B 单卡高密经济标杆 · 回答率 99.9%", "linked_model_id": "qwen3-8b" }
       ]
     },
     {
@@ -185,6 +185,29 @@
         { "rank": 8, "model_name": "Kimi K3", "provider": "Moonshot AI", "raw_score": 65.2, "score_display": "65.2", "is_open_weight": true, "context_label": "1.05M", "price_or_note": "2800B MoE (104B active)", "linked_model_id": null },
         { "rank": 9, "model_name": "GLM-5.3", "provider": "Z.AI (智谱)", "raw_score": 63.4, "score_display": "63.4", "is_open_weight": true, "context_label": "1M", "price_or_note": "753B MoE (40B active)", "linked_model_id": null },
         { "rank": 10, "model_name": "Ornith-1.5-397B", "provider": "Ornith AI", "raw_score": 63.0, "score_display": "63.0", "is_open_weight": true, "context_label": "262K", "price_or_note": "397B MoE (17B active) · MIT", "linked_model_id": null }
+      ]
+    },
+    {
+      "benchmark_id": "benchlm_small_models",
+      "name": "BenchLM 小体量经济模型榜（SLM <100B）",
+      "dimension_label": "小参数与低成本经济部署（SLM）",
+      "source_name": "BenchLM Small Models",
+      "source_url": "https://benchlm.ai/best/small-language-models",
+      "secondary_url": "https://benchlm.ai/best/best-value-overall",
+      "metric_name": "BenchAlign v6.0 Overall Score",
+      "snapshot_date": "2026-12-14",
+      "description": "专注 100B 参数以下、单卡/单机即可落盘的高性价比小体量模型榜（10B 以下端侧 #1 为 Spark-X2.6-4B 39.8；MultiChallenge SLM 亚军为 Gemma 4 E4B 43.2%）。",
+      "top10": [
+        { "rank": 1, "model_name": "Qwen4-35B-A3B", "provider": "Alibaba Qwen", "raw_score": 57.7, "score_display": "57.7", "is_open_weight": true, "context_label": "1M", "price_or_note": "56.8B MoE (3B active) · Apache-2.0 · 4-bit 28.4GB", "linked_model_id": "qwen4-35b-a3b" },
+        { "rank": 2, "model_name": "Sage-A1.5", "provider": "InternScience", "raw_score": 54.9, "score_display": "54.9", "is_open_weight": true, "context_label": "262K", "price_or_note": "36.0B MoE · Apache-2.0 · 4-bit 18.0GB", "linked_model_id": null },
+        { "rank": 3, "model_name": "Qwen3.8-27B", "provider": "Alibaba Qwen", "raw_score": 53.6, "score_display": "53.6", "is_open_weight": true, "context_label": "262K", "price_or_note": "27.8B Dense · Apache-2.0 · 4-bit 13.9GB", "linked_model_id": "qwen3.8-27b" },
+        { "rank": 4, "model_name": "Ternary Bonsai 2 27B", "provider": "Prism ML", "raw_score": 45.7, "score_display": "45.7", "is_open_weight": true, "context_label": "262K", "price_or_note": "27.4B Dense · Apache-2.0 · Coding 51.0", "linked_model_id": null },
+        { "rank": 5, "model_name": "Muse Glimmer 30B", "provider": "Meta", "raw_score": 45.2, "score_display": "45.2", "is_open_weight": true, "context_label": "128K", "price_or_note": "29.8B Dense · Apache-2.0 · Agentic 46.7", "linked_model_id": null },
+        { "rank": 6, "model_name": "Gemma 4 31B", "provider": "Google", "raw_score": 44.9, "score_display": "44.9", "is_open_weight": true, "context_label": "256K", "price_or_note": "31.3B Dense · Apache-2.0 · 4-bit 15.6GB", "linked_model_id": null },
+        { "rank": 7, "model_name": "Nemotron 3.5 Bolt 74B-A9B", "provider": "NVIDIA", "raw_score": 43.2, "score_display": "43.2", "is_open_weight": true, "context_label": "256K", "price_or_note": "74.9B MoE (9B active) · Packed 22.1GB", "linked_model_id": null },
+        { "rank": 8, "model_name": "Qwen3.6-27B", "provider": "Alibaba Qwen", "raw_score": 43.2, "score_display": "43.2", "is_open_weight": true, "context_label": "262K", "price_or_note": "27.8B Dense · Apache-2.0 · 4-bit 13.9GB", "linked_model_id": null },
+        { "rank": 9, "model_name": "Qwen3.5-27B", "provider": "Alibaba Qwen", "raw_score": 41.4, "score_display": "41.4", "is_open_weight": true, "context_label": "262K", "price_or_note": "27.8B Dense · Apache-2.0 · 4-bit 13.9GB", "linked_model_id": null },
+        { "rank": 10, "model_name": "Phi-4", "provider": "Microsoft", "raw_score": 42.3, "score_display": "42.3", "is_open_weight": true, "context_label": "16K", "price_or_note": "14.7B Dense · MIT · Vectara 96.3% (#4)", "linked_model_id": null }
       ]
     },
     {
