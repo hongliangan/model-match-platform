@@ -446,5 +446,51 @@ describe("M2 核心决策引擎单元测试", () => {
       );
       expect(csRes.primary!.effective_unit_price_cny_per_m).toBeLessThanOrEqual(5);
     });
+
+    it("采购总价上限阶梯联动：合同深审在 200万 / 120万 / 80万 / 50万 下自动降配整机并白盒留痕", () => {
+      // 不限预算：默认走 950PR+950DT 1:1 PD 超节点（约 318.1 万）
+      const wlUnlimited = getScenarioWorkload("contract_deep_review");
+      const resUnlimited = evaluateWorkload(wlUnlimited, registries);
+      const unlimitedCapex = resUnlimited.primary!.ascend_sizing!.hardware_capex_est_cny;
+      expect(unlimitedCapex).toBeGreaterThan(2_000_000);
+
+      // 200 万上限：自动降配为单机混部（≤ 200 万）且附带节省说明，绝不误清空候选池
+      const wl200 = getScenarioWorkload("contract_deep_review");
+      wl200.constraints.max_hardware_capex_cny = 2_000_000;
+      const res200 = evaluateWorkload(wl200, registries);
+      expect(res200.has_empty_pool).toBe(false);
+      expect(res200.primary!.ascend_sizing!.hardware_capex_est_cny).toBeLessThanOrEqual(
+        2_000_000,
+      );
+      expect(res200.primary!.ascend_sizing!.form_factor_fallback_note).toContain(
+        "已按采购总价上限",
+      );
+
+      // 120 万上限：自动匹配单台 910B 64G / 950PR 84G 整机（≤ 120 万）
+      const wl120 = getScenarioWorkload("contract_deep_review");
+      wl120.constraints.max_hardware_capex_cny = 1_200_000;
+      const res120 = evaluateWorkload(wl120, registries);
+      expect(res120.has_empty_pool).toBe(false);
+      expect(res120.primary!.ascend_sizing!.hardware_capex_est_cny).toBeLessThanOrEqual(
+        1_200_000,
+      );
+
+      // 80 万上限：自动匹配单台 910B 32G（68 万）及 256GB 显存内合格模型
+      const wl80 = getScenarioWorkload("contract_deep_review");
+      wl80.constraints.max_hardware_capex_cny = 800_000;
+      const res80 = evaluateWorkload(wl80, registries);
+      expect(res80.has_empty_pool).toBe(false);
+      expect(res80.primary!.ascend_sizing!.hardware_capex_est_cny).toBeLessThanOrEqual(
+        800_000,
+      );
+      expect(res80.primary!.ascend_sizing!.primary_sku.chip_id).toBe("910b_32g");
+
+      // 50 万上限（涉密不出域）：低于最低单台 8 卡 910B 32G（68 万），触发空池并给出采购预算建议
+      const wl50 = getScenarioWorkload("contract_deep_review");
+      wl50.constraints.max_hardware_capex_cny = 500_000;
+      const res50 = evaluateWorkload(wl50, registries);
+      expect(res50.has_empty_pool).toBe(true);
+      expect(res50.empty_pool_suggestions[0]).toContain("硬件采购总价预算上限");
+    });
   });
 });

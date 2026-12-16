@@ -285,6 +285,7 @@ export default function App() {
                   workload={activeWorkload}
                   scenario={activeScenario}
                   traffic={activeResult.traffic}
+                  decisionResult={activeResult}
                   hardwareSkus={registries.hardwareRegistry.skus}
                   expertMode={expertMode}
                   onChange={handleUpdateActiveWorkload}

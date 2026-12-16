@@ -14,7 +14,7 @@ import {
   type HardwareSku,
   type ScenarioPreset,
 } from "@/schemas";
-import type { TranslatedTraffic, WorkloadConfig } from "@/engine";
+import type { DecisionResult, TranslatedTraffic, WorkloadConfig } from "@/engine";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 
@@ -22,6 +22,7 @@ export interface WorkloadControlsProps {
   workload: WorkloadConfig;
   scenario: ScenarioPreset;
   traffic: TranslatedTraffic;
+  decisionResult?: DecisionResult;
   hardwareSkus: HardwareSku[];
   expertMode: boolean;
   onChange: (next: WorkloadConfig) => void;
@@ -45,6 +46,7 @@ export function WorkloadControls({
   workload,
   scenario,
   traffic,
+  decisionResult,
   hardwareSkus,
   expertMode,
   onChange,
@@ -580,9 +582,9 @@ export function WorkloadControls({
             >
               硬件采购总价上限（CapEx，万元）
             </label>
-            <span className="text-[10px] text-blue-700">
+            <span className="text-[10px] font-semibold text-blue-700">
               {workload.constraints.max_hardware_capex_cny
-                ? `≤ ¥${(workload.constraints.max_hardware_capex_cny / 10000).toFixed(0)} 万`
+                ? `≤ ¥${Number((workload.constraints.max_hardware_capex_cny / 10000).toFixed(1))} 万`
                 : "不限采购总价"}
             </span>
           </div>
@@ -590,22 +592,33 @@ export function WorkloadControls({
             <input
               id="max-capex-wan-input"
               type="number"
-              min={10}
+              min={1}
               max={50000}
               step={10}
-              placeholder="留空=不限（例：200 表示 200 万以内）"
+              placeholder="留空=不限（例：120 表示 120 万以内）"
               value={
                 workload.constraints.max_hardware_capex_cny
-                  ? Math.round(workload.constraints.max_hardware_capex_cny / 10000)
+                  ? Number(
+                      (
+                        workload.constraints.max_hardware_capex_cny / 10000
+                      ).toFixed(1),
+                    )
                   : ""
               }
               onChange={(e) => {
                 const raw = e.target.value.trim();
-                const nextCapex =
-                  raw === ""
-                    ? null
-                    : Math.max(10, Number(raw) || 0) * 10000;
-                updateConstraints({ max_hardware_capex_cny: nextCapex });
+                if (raw === "") {
+                  updateConstraints({ max_hardware_capex_cny: null });
+                  return;
+                }
+                const num = Number(raw);
+                if (!Number.isFinite(num) || num <= 0) {
+                  updateConstraints({ max_hardware_capex_cny: null });
+                  return;
+                }
+                updateConstraints({
+                  max_hardware_capex_cny: Math.round(num * 10000),
+                });
               }}
               className="flex-1 rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
             />
@@ -615,9 +628,10 @@ export function WorkloadControls({
             {(
               [
                 { label: "不限", wan: null },
-                { label: "100万", wan: 100 },
+                { label: "80万", wan: 80 },
+                { label: "120万", wan: 120 },
                 { label: "200万", wan: 200 },
-                { label: "500万", wan: 500 },
+                { label: "350万", wan: 350 },
               ] as const
             ).map((preset) => {
               const currentWan = workload.constraints.max_hardware_capex_cny
@@ -645,6 +659,54 @@ export function WorkloadControls({
               );
             })}
           </div>
+          {workload.constraints.max_hardware_capex_cny && decisionResult && (() => {
+            const capexPruned = decisionResult.pruning.rejected.filter((r) =>
+              r.triggered_rules.includes("capex_budget"),
+            ).length;
+            const dep = decisionResult.deployment;
+            const privSizing =
+              dep?.primary_private_candidate?.ascend_sizing ??
+              decisionResult.primary?.ascend_sizing ??
+              null;
+
+            if (decisionResult.has_empty_pool) {
+              return (
+                <p
+                  id="capex-budget-status"
+                  className="rounded bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-800"
+                >
+                  ✕ 当前预算低于最低整机（8 卡）采购门槛，已过滤 {capexPruned} 款超预算模型
+                </p>
+              );
+            }
+            if (dep?.mode === "pure_maas") {
+              return (
+                <p
+                  id="capex-budget-status"
+                  className="rounded bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-800"
+                >
+                  ✓ 当前为纯外部 MaaS（自购硬件 ¥0）
+                  {capexPruned > 0
+                    ? `，预算上限已过滤 ${capexPruned} 款超预算私有化模型`
+                    : "，完全满足采购预算"}
+                </p>
+              );
+            }
+            if (privSizing) {
+              return (
+                <p
+                  id="capex-budget-status"
+                  className="rounded bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-800"
+                >
+                  ✓ 预算已生效：当前整机采购 ¥
+                  {(privSizing.hardware_capex_est_cny / 10000).toFixed(1)} 万
+                  （{privSizing.recommended_nodes} 台 / {privSizing.recommended_cards} 卡）
+                  {capexPruned > 0 ? `，已淘汰 ${capexPruned} 款超预算大模型` : ""}
+                </p>
+              );
+            }
+            return null;
+          })()}
         </div>
 
         {/* 芯片 SKU 偏好 */}

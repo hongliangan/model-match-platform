@@ -88,10 +88,11 @@ function selectPrimarySku(
     return findSku(registry, "910b_32g");
   }
 
-  // 32B–72B 中等模型：高并发/长文开启 PD 分离倾向 950DT 或 910C，常规场景 910B 64G 性价比最优
+  // 27B–72B 中等模型：常规 64K 优先单机 910B 64G（性价比最优）；仅高并发或超长文（≥128K）且参数 ≥40B 才升配 950DT/910C
   if (
+    paramsB >= 40 &&
     workload.ascend.enable_pd_1to1 &&
-    (traffic.peak_qps >= 8 || workload.constraints.required_context_k >= 64)
+    (traffic.peak_qps >= 8 || workload.constraints.required_context_k >= 128)
   ) {
     return findSku(registry, "950dt_96g_hbm");
   }
@@ -209,7 +210,7 @@ function selectFormFactor(
  * - PD 分离仅支持固定 1:1 配比（950 系列为 950PR+950DT 异构 1:1 黄金配比；910B/910C 为同构 1:1）
  * - 小流量单机可满足时，必须提示"当前流量规模单机混部更省钱，建议关闭 PD 分离"
  */
-export function estimateAscendCompute(
+function estimateAscendComputeSingle(
   model: ModelEntry,
   workload: WorkloadConfig,
   traffic: TranslatedTraffic,
@@ -502,5 +503,112 @@ export function estimateAscendCompute(
     hardware_capex_est_cny: Math.round(hardwareCapexEstCny),
     estimation_disclaimer:
       "基于公开规格与经验模型估算（真实负载可能存在 15%–30% 波动，建议结合 50–100 条黄金样本真机 PoC 校准）。",
+  };
+}
+
+function describeSizingCompact(sz: AscendSizingResult): string {
+  const skuLabel =
+    sz.pd_mode === "heterogeneous_1to1_950" && sz.partner_sku
+      ? "950PR+950DT 1:1 PD"
+      : `${sz.primary_sku.display_name}${sz.pd_mode !== "disabled" ? " 1:1 PD" : " 混部"}`;
+  return `${sz.recommended_nodes} 台（${sz.recommended_cards} 卡）${skuLabel}`;
+}
+
+/**
+ * 昇腾国产化算力匹配入口：
+ * - 若未设置采购总价上限或默认方案已在预算内，直接返回最优配置；
+ * - 若设置了「硬件采购总价上限（CapEx）」且默认方案超预算，则自动在整机 8 卡起步前提下
+ *   搜索满足预算的最高吞吐可行组合（关闭 PD 避免整机翻倍 / 回退普通 8 卡形态 / 选用更经济 SKU），
+ *   并在白盒说明中清晰标注预算优化路径；若全部可行组合均超预算，则返回最低价可行方案供剪枝器留痕。
+ */
+export function estimateAscendCompute(
+  model: ModelEntry,
+  workload: WorkloadConfig,
+  traffic: TranslatedTraffic,
+  registry: HardwareRegistry,
+): AscendSizingResult | null {
+  const base = estimateAscendComputeSingle(model, workload, traffic, registry);
+  if (!base) return null;
+
+  const maxCapex = workload.constraints.max_hardware_capex_cny ?? null;
+  if (
+    maxCapex === null ||
+    !Number.isFinite(maxCapex) ||
+    maxCapex <= 0 ||
+    base.hardware_capex_est_cny <= maxCapex
+  ) {
+    return base;
+  }
+
+  const candidateChips: string[] =
+    workload.ascend.preferred_chip !== "auto"
+      ? [workload.ascend.preferred_chip]
+      : registry.skus.map((s) => s.chip_id);
+
+  const pdOptions: boolean[] = workload.ascend.enable_pd_1to1
+    ? [true, false]
+    : [false];
+
+  const formOptions: Array<"auto" | FormFactor> =
+    workload.ascend.form_factor === "standard_8card"
+      ? ["standard_8card"]
+      : [workload.ascend.form_factor, "standard_8card"];
+
+  const feasibleWithinBudget: AscendSizingResult[] = [];
+  let cheapestOverall: AscendSizingResult = base;
+
+  for (const chipId of candidateChips) {
+    for (const enablePd of pdOptions) {
+      for (const ff of formOptions) {
+        const trialWorkload: WorkloadConfig = {
+          ...workload,
+          ascend: {
+            ...workload.ascend,
+            preferred_chip: chipId,
+            enable_pd_1to1: enablePd,
+            form_factor: ff,
+          },
+        };
+        const trial = estimateAscendComputeSingle(
+          model,
+          trialWorkload,
+          traffic,
+          registry,
+        );
+        if (!trial) continue;
+        if (trial.hardware_capex_est_cny < cheapestOverall.hardware_capex_est_cny) {
+          cheapestOverall = trial;
+        }
+        if (trial.hardware_capex_est_cny <= maxCapex) {
+          feasibleWithinBudget.push(trial);
+        }
+      }
+    }
+  }
+
+  if (feasibleWithinBudget.length === 0) {
+    return cheapestOverall;
+  }
+
+  // 在预算内优先选集群有效吞吐最高、其次采购总价更低的整机方案
+  feasibleWithinBudget.sort((a, b) => {
+    if (Math.abs(b.cluster_effective_tps - a.cluster_effective_tps) > 1e-6) {
+      return b.cluster_effective_tps - a.cluster_effective_tps;
+    }
+    return a.hardware_capex_est_cny - b.hardware_capex_est_cny;
+  });
+
+  const best = feasibleWithinBudget[0];
+  const savedWan = (
+    (base.hardware_capex_est_cny - best.hardware_capex_est_cny) /
+    10000
+  ).toFixed(1);
+  const capexNote = `已按采购总价上限（≤ ¥${(maxCapex / 10000).toFixed(1)} 万）自动优化：由「${describeSizingCompact(base)}，¥${(base.hardware_capex_est_cny / 10000).toFixed(1)} 万」调整为「${describeSizingCompact(best)}，¥${(best.hardware_capex_est_cny / 10000).toFixed(1)} 万」，节省一次性投资 ¥${savedWan} 万。`;
+
+  return {
+    ...best,
+    form_factor_fallback_note: best.form_factor_fallback_note
+      ? `${capexNote} ${best.form_factor_fallback_note}`
+      : capexNote,
   };
 }
