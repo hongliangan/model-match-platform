@@ -127,9 +127,28 @@ export function evaluateWorkload(
     }
   }
 
+  const deployment = decideDeploymentMode(ranked, workload, traffic);
+
+  // 确保主推模型（primary / ranked[0]）与轴 2 部署形态严格一致：
+  // 例如判定纯外部 MaaS 避免买卡闲置时，主推模型必须对齐为最优 MaaS 模型（绝不出现“开源模型 + 纯外部 MaaS 徽标”矛盾）
+  if (deployment && ranked.length > 0) {
+    const modePrimary =
+      deployment.mode === "pure_maas"
+        ? deployment.overflow_maas_candidate
+        : deployment.primary_private_candidate;
+    if (
+      modePrimary &&
+      modePrimary.model.model_id !== ranked[0].model.model_id
+    ) {
+      ranked = [
+        modePrimary,
+        ...ranked.filter((c) => c.model.model_id !== modePrimary.model.model_id),
+      ];
+    }
+  }
+
   const primary = ranked[0] ?? null;
   const pareto = extractParetoAlternatives(ranked);
-  const deployment = decideDeploymentMode(ranked, workload, traffic);
   const explanation =
     deployment !== null
       ? buildThreeStageExplanation(ranked, pareto, pruning, deployment, workload)

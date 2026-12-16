@@ -38,6 +38,15 @@ describe("M2 核心决策引擎单元测试", () => {
         expect(res.explanation).not.toBeNull();
         expect(res.compute_time_ms).toBeLessThanOrEqual(50);
 
+        // 主推模型属性必须与轴 2 部署形态严格自洽（绝不出现“开源模型 + 纯外部 MaaS”矛盾）
+        if (res.deployment!.mode === "pure_maas") {
+          expect(res.primary!.model.is_open_weight).toBe(false);
+        } else {
+          expect(res.primary!.model.is_open_weight).toBe(true);
+          expect(res.primary!.ascend_sizing).not.toBeNull();
+          expect(res.primary!.ascend_sizing!.recommended_cards % 8).toBe(0);
+        }
+
         for (const c of res.ranked_candidates) {
           expect(Number.isFinite(c.capability_score)).toBe(true);
           expect(Number.isFinite(c.cost_score)).toBe(true);
@@ -231,27 +240,54 @@ describe("M2 核心决策引擎单元测试", () => {
       expect(szPodOn.cluster_effective_tps).toBeCloseTo(expectedClusterTps, 0);
     });
 
-    it("小流量单机混部已满足时强行开启 PD 分离必须触发主动省钱警告", () => {
-      const wl = getScenarioWorkload("enterprise_rag_office");
-      wl.business_volume = 50; // 极小流量
-      wl.ascend.preferred_chip = "910b_64g";
-      wl.ascend.form_factor = "standard_8card";
-      wl.ascend.enable_pd_1to1 = true;
+    it("同构 1:1 PD 支持单机 8 卡内 4P+4D（180B/27B 仅需 1 台 910B 64G）；单侧超 4 卡时才升 2 台并触发小流量省钱警告", () => {
+      // 1) Qwen3.8-Flash-Next (180B, INT8 207GB) 在 910B 64G 上单侧 4 卡可用 217.6GB，支持 1 台 8 卡机内 4P+4D
+      const wl180 = getScenarioWorkload("enterprise_rag_office");
+      wl180.business_volume = 300;
+      wl180.ascend.preferred_chip = "910b_64g";
+      wl180.ascend.form_factor = "standard_8card";
+      wl180.ascend.enable_pd_1to1 = true;
 
-      const model27b = registries.modelsRegistry.models.find(
-        (m) => m.model_id === "qwen3.8-27b",
+      const model180b = registries.modelsRegistry.models.find(
+        (m) => m.model_id === "qwen3.8-flash-next",
       )!;
-      const traffic = translateBusinessWorkload(wl, registries.scenariosPresets);
-      const sz = estimateAscendCompute(
-        model27b,
-        wl,
-        traffic,
+      const traffic180 = translateBusinessWorkload(wl180, registries.scenariosPresets);
+      const sz180 = estimateAscendCompute(
+        model180b,
+        wl180,
+        traffic180,
+        registries.hardwareRegistry,
+      )!;
+      expect(sz180.pd_mode).toBe("homogeneous_1to1");
+      expect(sz180.recommended_nodes).toBe(1);
+      expect(sz180.recommended_cards).toBe(8);
+      expect(sz180.prefill_cards).toBe(4);
+      expect(sz180.decode_cards).toBe(4);
+      expect(sz180.pd_ratio_label).toContain("单机内 1:1");
+
+      // 2) GLM-5.3-Flash (320B, INT8 368GB) 单机混部 1 台 910B 64G（可用 435GB）装得下，但单侧 4 卡装不下，开启 PD 翻倍成 2 台 16 卡并触发省钱警告
+      const wl320 = getScenarioWorkload("enterprise_rag_office");
+      wl320.business_volume = 50; // 极小流量
+      wl320.ascend.preferred_chip = "910b_64g";
+      wl320.ascend.form_factor = "standard_8card";
+      wl320.ascend.enable_pd_1to1 = true;
+
+      const model320b = registries.modelsRegistry.models.find(
+        (m) => m.model_id === "glm-5.3-flash",
+      )!;
+      const traffic320 = translateBusinessWorkload(wl320, registries.scenariosPresets);
+      const sz320 = estimateAscendCompute(
+        model320b,
+        wl320,
+        traffic320,
         registries.hardwareRegistry,
       )!;
 
-      expect(sz.pd_mode).toBe("homogeneous_1to1");
-      expect(sz.prefill_cards).toBe(sz.decode_cards);
-      expect(sz.pd_small_traffic_warning).toBe(
+      expect(sz320.pd_mode).toBe("homogeneous_1to1");
+      expect(sz320.recommended_nodes).toBe(2);
+      expect(sz320.prefill_cards).toBe(8);
+      expect(sz320.decode_cards).toBe(8);
+      expect(sz320.pd_small_traffic_warning).toBe(
         "当前流量规模单机混部更省钱，建议关闭 PD 分离",
       );
     });
@@ -403,16 +439,21 @@ describe("M2 核心决策引擎单元测试", () => {
       expect(ocrRes.primary!.ascend_sizing?.recommended_cards).toBe(8);
       expect(ocrRes.primary!.ascend_sizing?.recommended_nodes).toBe(1);
 
-      // 2) 开启 1:1 PD 分离时，Prefill 与 Decode 各至少 1 台 8 卡整机（≥ 16 卡）
+      // 2) 开启 1:1 PD 分离时：同构可机内 4P+4D（总计 ≥ 8 卡整机），异构 950PR+950DT 至少 8P+8D（≥ 16 卡 2 台）
       const wlCode = getScenarioWorkload("code_assistant_debug");
       wlCode.alpha = 0;
       wlCode.ascend.enable_pd_1to1 = true;
       const codeRes = evaluateWorkload(wlCode, registries);
       expect(codeRes.has_empty_pool).toBe(false);
-      expect(codeRes.primary!.ascend_sizing!.prefill_cards).toBeGreaterThanOrEqual(8);
-      expect(codeRes.primary!.ascend_sizing!.decode_cards).toBeGreaterThanOrEqual(8);
-      expect(codeRes.primary!.ascend_sizing!.recommended_cards).toBeGreaterThanOrEqual(16);
-      expect(codeRes.primary!.ascend_sizing!.recommended_cards % 8).toBe(0);
+      const codeSz = codeRes.primary!.ascend_sizing!;
+      expect(codeSz.prefill_cards).toBe(codeSz.decode_cards);
+      expect(codeSz.recommended_cards).toBeGreaterThanOrEqual(8);
+      expect(codeSz.recommended_cards % 8).toBe(0);
+      if (codeSz.pd_mode === "heterogeneous_1to1_950") {
+        expect(codeSz.recommended_cards).toBeGreaterThanOrEqual(16);
+      } else {
+        expect(codeSz.prefill_cards).toBeGreaterThanOrEqual(4);
+      }
 
       // 3) 采购总价预算上限（100 万元）剪枝超出预算的昂贵机型，保留单台 910B 32G/64G
       const wlCapex = getScenarioWorkload("enterprise_rag_office");

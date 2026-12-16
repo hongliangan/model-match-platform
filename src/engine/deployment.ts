@@ -50,16 +50,21 @@ export function decideDeploymentMode(
   const privateUtilPct =
     bestPrivate?.ascend_sizing?.estimated_utilization_pct ?? 0;
 
-  // 估算混合弹性方案月成本：基线约 70% 走私有化（按基线流量折算约 65% 卡数成本）+ 峰值 30% 溢出至外部 MaaS
+  // 估算混合弹性方案月成本：基线保留整机（至少 1 台完整 8 卡整机，不可买 0.65 台）+ 峰值溢出至外部 MaaS
   const baselineRatio = peakRatio >= 5 ? 65 : 70;
   const overflowRatio = 100 - baselineRatio;
 
   const purePrivateCost = bestPrivate ? bestPrivate.monthly_cost_cny : null;
   const pureMaasCost = bestMaas ? bestMaas.monthly_cost_cny : null;
+  const privateNodes = bestPrivate?.ascend_sizing?.recommended_nodes ?? 1;
+  const hybridPrivateNodeRatio =
+    privateNodes <= 1
+      ? 1.0
+      : Math.max(1, Math.ceil(privateNodes * 0.65)) / privateNodes;
   const hybridCost =
     !strictResidency && bestPrivate && bestMaas
       ? Math.round(
-          bestPrivate.monthly_cost_cny * 0.65 +
+          bestPrivate.monthly_cost_cny * hybridPrivateNodeRatio +
             bestMaas.monthly_cost_cny * (overflowRatio / 100),
         )
       : null;
@@ -300,8 +305,11 @@ export function buildThreeStageExplanation(
         `采用 950PR（${priv.ascend_sizing.prefill_cards} 卡，84GB DDR5）专责 Prefill + 950DT（${priv.ascend_sizing.decode_cards} 卡，96GB HBM）专责 Decode 的异构 1:1 PD 分离集群，通过灵衢 2.0 高速总线传输 KV Cache。`,
       );
     } else if (priv.ascend_sizing?.pd_mode === "homogeneous_1to1") {
+      const intraNode = priv.ascend_sizing.recommended_nodes === 1;
       routingSteps.push(
-        `采用同构 1:1 PD 分离架构（${priv.ascend_sizing.prefill_cards} 卡 Prefill + ${priv.ascend_sizing.decode_cards} 卡 Decode），隔离长文本首字计算对逐字生成时延的干扰。`,
+        intraNode
+          ? `采用单机内同构 1:1 PD 分离架构（1 台 ${priv.ascend_sizing.recommended_cards} 卡整机内划分 ${priv.ascend_sizing.prefill_cards} 卡 Prefill + ${priv.ascend_sizing.decode_cards} 卡 Decode，走机内 HCCS 高速互联），无需多买整机即可隔离首字计算对逐字生成的干扰。`
+          : `采用跨机同构 1:1 PD 分离架构（共 ${priv.ascend_sizing.recommended_nodes} 台整机，${priv.ascend_sizing.prefill_cards} 卡 Prefill + ${priv.ascend_sizing.decode_cards} 卡 Decode），隔离长文本首字计算对逐字生成时延的干扰。`,
       );
     }
   } else if (deployment.mode === "hybrid_elastic") {

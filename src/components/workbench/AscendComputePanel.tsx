@@ -5,6 +5,7 @@ export interface AscendComputePanelProps {
   sizing: AscendSizingResult;
   modelName: string;
   onEditHardware?: () => void;
+  onDisablePd?: () => void;
 }
 
 function fmtCny(n: number): string {
@@ -15,6 +16,7 @@ export function AscendComputePanel({
   sizing,
   modelName,
   onEditHardware,
+  onDisablePd,
 }: AscendComputePanelProps) {
   const isHetero950 = sizing.pd_mode === "heterogeneous_1to1_950";
 
@@ -54,14 +56,26 @@ export function AscendComputePanel({
       {sizing.pd_small_traffic_warning && (
         <div
           id="pd-small-traffic-warning"
-          className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <div>
-            <span className="font-semibold">PD 分离成本提示：</span>
-            {sizing.pd_small_traffic_warning}（当前 1:1 分离配置为 Prefill{" "}
-            {sizing.prefill_cards} 卡 + Decode {sizing.decode_cards} 卡，起步整机台数翻倍）。
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <div>
+              <span className="font-semibold">PD 分离成本提示：</span>
+              {sizing.pd_small_traffic_warning}（当前 1:1 分离配置为 Prefill{" "}
+              {sizing.prefill_cards} 卡 + Decode {sizing.decode_cards} 卡，起步整机台数翻倍）。
+            </div>
           </div>
+          {onDisablePd && (
+            <button
+              id="disable-pd-quick-btn"
+              type="button"
+              onClick={onDisablePd}
+              className="no-print shrink-0 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              一键关闭 PD 改单机混部
+            </button>
+          )}
         </div>
       )}
 
@@ -101,9 +115,7 @@ export function AscendComputePanel({
             {sizing.recommended_nodes} 台整机（{sizing.recommended_cards} 卡）
           </div>
           <div className="mt-0.5 text-[11px] text-slate-600">
-            {sizing.pd_mode !== "disabled"
-              ? `1:1 PD 分离：${sizing.prefill_cards}P + ${sizing.decode_cards}D`
-              : `整机混部（${sizing.primary_sku.cards_per_node} 卡/台，支持多副本）`}
+            {sizing.pd_ratio_label}
           </div>
         </div>
 

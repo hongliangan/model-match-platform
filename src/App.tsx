@@ -316,6 +316,15 @@ export default function App() {
                             ).model.display_name
                           }
                           onEditHardware={() => setActiveView("hardware")}
+                          onDisablePd={() =>
+                            handleUpdateActiveWorkload({
+                              ...activeWorkload,
+                              ascend: {
+                                ...activeWorkload.ascend,
+                                enable_pd_1to1: false,
+                              },
+                            })
+                          }
                         />
                       )}
 

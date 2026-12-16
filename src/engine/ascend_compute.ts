@@ -338,34 +338,39 @@ function estimateAscendComputeSingle(
   let pdSmallTrafficWarning: string | null = null;
 
   if (pdEnabled) {
-    // 严格 1:1 配比：Prefill 侧与 Decode 侧各至少装下完整模型权重，且卡数相等
+    // 严格 1:1 配比：Prefill 侧与 Decode 侧各至少装下完整模型权重，且卡数相等。
+    // - 异构 1:1（950PR + 950DT）：属于两款不同芯片独立整机，单侧至少 1 台整机（8P + 8D = 2 台 16 卡起）。
+    // - 同构 1:1（910B / 910C / 同型自定义机）：若单侧 4 卡（半机）装得下权重+KV 且单机 8 卡吞吐足够，
+    //   支持 1 台 8 卡整机内做 4P + 4D（机内 HCCS 高速互联），整机采购仍为 1 台 8 卡，严禁散卡。
+    const nodeSize = Math.max(8, Math.round(primarySku.cards_per_node));
+    const halfNode = Math.floor(nodeSize / 2);
     const minSideVram = Math.min(prefillSku.vram_gb, decodeSku.vram_gb) * 0.85;
-    const minCardsPerSideForWeights = roundUpToCardStep(
-      modelWeightsVramGb / minSideVram,
-      primarySku.cards_per_node,
-    );
     const effectivePerCardTpsWithPd =
       singleCardBaseTps *
       commEfficiencyFactor *
       pdGainFactor *
       distKvGainFactor;
-    const totalCardsForThroughput = Math.ceil(
-      traffic.peak_output_tps_required / Math.max(effectivePerCardTpsWithPd, 1),
-    );
-    const cardsPerSideForThroughput = roundUpToCardStep(
-      totalCardsForThroughput / 2,
-      primarySku.cards_per_node,
-    );
-    const cardsPerSideForVram = roundUpToCardStep(
-      (modelWeightsVramGb + kvCacheVramGb * 0.55) / minSideVram,
-      primarySku.cards_per_node,
+
+    const rawCardsPerSideForWeights = modelWeightsVramGb / minSideVram;
+    const rawCardsPerSideForVram =
+      (modelWeightsVramGb + kvCacheVramGb * 0.55) / minSideVram;
+    const rawCardsPerSideForThroughput =
+      traffic.peak_output_tps_required / Math.max(effectivePerCardTpsWithPd, 1) / 2;
+    const rawCardsPerSide = Math.max(
+      rawCardsPerSideForWeights,
+      rawCardsPerSideForVram,
+      rawCardsPerSideForThroughput,
     );
 
-    const cardsPerSide = Math.max(
-      minCardsPerSideForWeights,
-      cardsPerSideForThroughput,
-      cardsPerSideForVram,
-    );
+    let cardsPerSide: number;
+    if (!isHeterogeneous950 && rawCardsPerSide <= halfNode) {
+      // 同构单机内 4P + 4D（合计 1 台 8 卡整机）
+      cardsPerSide = halfNode;
+    } else {
+      // 跨机整机配对（8P+8D、16P+16D...）
+      cardsPerSide = roundUpToCardStep(rawCardsPerSide, nodeSize);
+    }
+
     prefillCards = cardsPerSide;
     decodeCards = cardsPerSide;
     recommendedCards = prefillCards + decodeCards;
@@ -455,6 +460,14 @@ function estimateAscendComputeSingle(
   const effectiveUnitPriceCnyPerM =
     monthlyTcoCny / Math.max(traffic.monthly_millions_tokens, 0.05);
 
+  const pdRatioLabel = !pdEnabled
+    ? "未开启（整机混部）"
+    : isHeterogeneous950
+      ? `异构 1:1（${prefillCards}P 950PR + ${decodeCards}D 950DT）`
+      : recommendedNodes === 1
+        ? `单机内 1:1（${prefillCards}P + ${decodeCards}D，机内 HCCS）`
+        : `跨机 1:1（${prefillCards}P + ${decodeCards}D）`;
+
   return {
     primary_sku: primarySku,
     partner_sku: partnerSku,
@@ -472,7 +485,7 @@ function estimateAscendComputeSingle(
     decode_cards: decodeCards,
     recommended_nodes: recommendedNodes,
     pd_mode: pdMode,
-    pd_ratio_label: pdEnabled ? "1:1（固定配比）" : "未开启（混部）",
+    pd_ratio_label: pdRatioLabel,
     pd_auto_recommended: pdAutoRecommended,
     pd_small_traffic_warning: pdSmallTrafficWarning,
     dist_kv_enabled: distKvEnabled,
