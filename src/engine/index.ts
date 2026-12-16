@@ -25,6 +25,12 @@ function nowMs(): number {
 
 function buildEmptyPoolSuggestions(workload: WorkloadConfig): string[] {
   const tips: string[] = [];
+  if (workload.constraints.max_hardware_capex_cny != null) {
+    const wan = (workload.constraints.max_hardware_capex_cny / 10000).toFixed(1);
+    tips.push(
+      `当前硬件采购总价预算上限为 ¥${wan} 万，低于最小整机（8 卡起步）采购门槛；可适当提高采购总价预算、在「硬件机器与报价」页调整报价，或关闭「数据严格不出域」改用外部 MaaS。`,
+    );
+  }
   if (workload.constraints.max_vram_gb !== null) {
     tips.push(
       `当前单机显存预算上限为 ${workload.constraints.max_vram_gb}GB，可适当提高显存预算或取消显存上限限制。`,
@@ -42,11 +48,11 @@ function buildEmptyPoolSuggestions(workload: WorkloadConfig): string[] {
   }
   if (workload.constraints.required_context_k > 128 && workload.constraints.strict_data_residency) {
     tips.push(
-      "当前开源私有化模型最大上下文为 128K，若需 256K+ 超长文且允许脱敏，可关闭「数据严格不出域」或采用分段 RAG。",
+      "当前部分开源私有化模型上下文受限，若需超长文且允许脱敏，可关闭「数据严格不出域」或采用分段 RAG。",
     );
   }
   if (tips.length === 0) {
-    tips.push("请适当放宽上下文长度、视觉多模态或核心能力红线约束后重试。");
+    tips.push("请适当放宽上下文长度、视觉多模态、采购总价上限或核心能力红线约束后重试。");
   }
   return tips;
 }
@@ -64,15 +70,62 @@ export function evaluateWorkload(
     workload,
     registries.scenariosPresets,
   );
-  const pruning = pruneModels(registries.modelsRegistry.models, workload);
-  const eligibleModels = pruning.eligible.map((r) => r.model);
+  let pruning = pruneModels(registries.modelsRegistry.models, workload);
+  let eligibleModels = pruning.eligible.map((r) => r.model);
 
-  const ranked = scoreAndRankCandidates(
+  let ranked = scoreAndRankCandidates(
     eligibleModels,
     workload,
     traffic,
     registries.hardwareRegistry,
   );
+
+  // 硬件采购总价（CapEx）预算硬约束检查（仅针对需要自购整机的私有化开源模型）
+  const maxCapex = workload.constraints.max_hardware_capex_cny ?? null;
+  if (maxCapex !== null && Number.isFinite(maxCapex) && maxCapex > 0) {
+    const capexOverrunReasons = new Map<string, string>();
+    for (const candidate of ranked) {
+      if (
+        candidate.model.is_open_weight &&
+        candidate.ascend_sizing &&
+        candidate.ascend_sizing.hardware_capex_est_cny > maxCapex
+      ) {
+        const estWan = (
+          candidate.ascend_sizing.hardware_capex_est_cny / 10000
+        ).toFixed(1);
+        const capWan = (maxCapex / 10000).toFixed(1);
+        capexOverrunReasons.set(
+          candidate.model.model_id,
+          `超出硬件采购总价预算上限（预估整机投资 ¥${estWan} 万 > 预算 ¥${capWan} 万）`,
+        );
+      }
+    }
+
+    if (capexOverrunReasons.size > 0) {
+      const updatedAll = pruning.all.map((rec) => {
+        const reason = capexOverrunReasons.get(rec.model.model_id);
+        if (!reason) return rec;
+        return {
+          ...rec,
+          eligible: false,
+          reject_reasons: [...rec.reject_reasons, reason],
+          triggered_rules: [...rec.triggered_rules, "capex_budget" as const],
+        };
+      });
+      pruning = {
+        eligible: updatedAll.filter((r) => r.eligible),
+        rejected: updatedAll.filter((r) => !r.eligible),
+        all: updatedAll,
+      };
+      eligibleModels = pruning.eligible.map((r) => r.model);
+      ranked = scoreAndRankCandidates(
+        eligibleModels,
+        workload,
+        traffic,
+        registries.hardwareRegistry,
+      );
+    }
+  }
 
   const primary = ranked[0] ?? null;
   const pareto = extractParetoAlternatives(ranked);
@@ -101,7 +154,7 @@ export function evaluateWorkload(
 }
 
 /**
- * 多子环节组合负载评估（PRD A4）：汇总多环节架构、总月度成本与昇腾总卡数。
+ * 多子环节组合负载评估（PRD A4）：汇总多环节架构、总月度成本、硬件采购总价与昇腾总卡数/整机台数。
  */
 export function evaluateMultiWorkloads(
   workloads: WorkloadConfig[],
@@ -113,8 +166,10 @@ export function evaluateMultiWorkloads(
   let totalMonthlyCost = 0;
   let totalMin = 0;
   let totalMax = 0;
+  let totalHardwareCapex = 0;
   let totalMillionsTokens = 0;
   let totalAscendCards = 0;
+  let totalAscendNodes = 0;
   let hasAnyPrivate = false;
   let hasAnyMaas = false;
 
@@ -125,17 +180,18 @@ export function evaluateMultiWorkloads(
       totalMin += res.deployment.estimated_monthly_cost_range_cny[0];
       totalMax += res.deployment.estimated_monthly_cost_range_cny[1];
 
+      const privSizing = res.deployment.primary_private_candidate?.ascend_sizing;
       if (res.deployment.mode === "pure_private") {
         hasAnyPrivate = true;
-        totalAscendCards +=
-          res.deployment.primary_private_candidate?.ascend_sizing
-            ?.recommended_cards ?? 0;
+        totalAscendCards += privSizing?.recommended_cards ?? 0;
+        totalAscendNodes += privSizing?.recommended_nodes ?? 0;
+        totalHardwareCapex += privSizing?.hardware_capex_est_cny ?? 0;
       } else if (res.deployment.mode === "hybrid_elastic") {
         hasAnyPrivate = true;
         hasAnyMaas = true;
-        totalAscendCards +=
-          res.deployment.primary_private_candidate?.ascend_sizing
-            ?.recommended_cards ?? 0;
+        totalAscendCards += privSizing?.recommended_cards ?? 0;
+        totalAscendNodes += privSizing?.recommended_nodes ?? 0;
+        totalHardwareCapex += privSizing?.hardware_capex_est_cny ?? 0;
       } else {
         hasAnyMaas = true;
       }
@@ -155,9 +211,11 @@ export function evaluateMultiWorkloads(
     results,
     total_monthly_cost_cny: Math.round(totalMonthlyCost),
     total_monthly_cost_range_cny: [Math.round(totalMin), Math.round(totalMax)],
+    total_hardware_capex_cny: Math.round(totalHardwareCapex),
     total_monthly_millions_tokens:
       Math.round(totalMillionsTokens * 100) / 100,
     total_ascend_cards: totalAscendCards,
+    total_ascend_nodes: totalAscendNodes,
     has_any_private: hasAnyPrivate,
     has_any_maas: hasAnyMaas,
     combined_architecture_label: combinedArchitectureLabel,

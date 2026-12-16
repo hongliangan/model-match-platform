@@ -20,7 +20,11 @@ export function createWorkloadFromScenario(
     alpha: scenario.default_alpha,
     core_dimension_redline: scenario.core_dimension_redline,
     capability_weights: { ...scenario.capability_weights },
-    constraints: { ...scenario.default_constraints },
+    constraints: {
+      ...scenario.default_constraints,
+      max_hardware_capex_cny:
+        scenario.default_constraints.max_hardware_capex_cny ?? null,
+    },
     traffic: { ...scenario.traffic_profile, concurrency_override: null },
     ascend: { ...scenario.ascend_defaults },
   };

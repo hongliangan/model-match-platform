@@ -53,6 +53,7 @@ export type PruningRuleId =
   | "context_window"
   | "vision_required"
   | "vram_limit"
+  | "capex_budget"
   | "core_capability_redline";
 
 export interface PrunedModelRecord {
@@ -218,8 +219,10 @@ export interface MultiWorkloadSummary {
   results: DecisionResult[];
   total_monthly_cost_cny: number;
   total_monthly_cost_range_cny: [number, number];
+  total_hardware_capex_cny: number;
   total_monthly_millions_tokens: number;
   total_ascend_cards: number;
+  total_ascend_nodes: number;
   has_any_private: boolean;
   has_any_maas: boolean;
   combined_architecture_label: string;

@@ -36,17 +36,14 @@ const FORM_FACTOR_TCO_OVERHEAD: Record<FormFactor, number> = {
   superpod_liquid: 1.12,
 };
 
-const CARD_STEPS = [1, 2, 4, 8];
-
+/**
+ * 商用昇腾服务器按整机节点采购（最小 1 台整机 = cardsPerNode，默认 8 卡起步），
+ * 严禁推荐市场上无法采购的 1/2/4 张散卡配置。
+ */
 function roundUpToCardStep(rawCards: number, cardsPerNode: number): number {
-  const safe = Math.max(1, Math.ceil(rawCards));
-  if (safe <= cardsPerNode) {
-    for (const step of CARD_STEPS) {
-      if (safe <= step) return step;
-    }
-    return cardsPerNode;
-  }
-  return Math.ceil(safe / cardsPerNode) * cardsPerNode;
+  const nodeSize = Math.max(8, Math.round(cardsPerNode));
+  const safeCards = Math.max(1, Math.ceil(rawCards));
+  return Math.ceil(safeCards / nodeSize) * nodeSize;
 }
 
 function clamp(val: number, min: number, max: number): number {

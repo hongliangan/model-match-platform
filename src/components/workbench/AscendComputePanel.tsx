@@ -1,9 +1,10 @@
-import { AlertTriangle, Cpu, Gauge, Info, Layers, Zap } from "lucide-react";
+import { AlertTriangle, Cpu, Gauge, Info, Layers, Settings2, Zap } from "lucide-react";
 import type { AscendSizingResult } from "@/engine";
 
 export interface AscendComputePanelProps {
   sizing: AscendSizingResult;
   modelName: string;
+  onEditHardware?: () => void;
 }
 
 function fmtCny(n: number): string {
@@ -13,6 +14,7 @@ function fmtCny(n: number): string {
 export function AscendComputePanel({
   sizing,
   modelName,
+  onEditHardware,
 }: AscendComputePanelProps) {
   const isHetero950 = sizing.pd_mode === "heterogeneous_1to1_950";
 
@@ -35,6 +37,16 @@ export function AscendComputePanel({
           <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
             量化精度：{sizing.quantization}（×{sizing.quant_byte_factor}）
           </span>
+          {onEditHardware && (
+            <button
+              type="button"
+              onClick={onEditHardware}
+              className="no-print inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 font-medium text-blue-700 transition-colors hover:bg-blue-100"
+            >
+              <Settings2 className="h-3 w-3" />
+              调整机器报价
+            </button>
+          )}
         </div>
       </div>
 
@@ -48,7 +60,7 @@ export function AscendComputePanel({
           <div>
             <span className="font-semibold">PD 分离成本提示：</span>
             {sizing.pd_small_traffic_warning}（当前 1:1 分离配置为 Prefill{" "}
-            {sizing.prefill_cards} 卡 + Decode {sizing.decode_cards} 卡，起步卡数翻倍）。
+            {sizing.prefill_cards} 卡 + Decode {sizing.decode_cards} 卡，起步整机台数翻倍）。
           </div>
         </div>
       )}
@@ -81,17 +93,17 @@ export function AscendComputePanel({
         </div>
 
         <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3">
-          <div className="text-[11px] text-slate-500">推荐卡数与节点数</div>
+          <div className="text-[11px] text-slate-500">整机规模（最小 {sizing.primary_sku.cards_per_node} 卡起步）</div>
           <div
             id="ascend-card-count"
             className="mt-1 text-lg font-bold tabular-nums text-slate-950"
           >
-            {sizing.recommended_cards} 卡（{sizing.recommended_nodes} 节点）
+            {sizing.recommended_nodes} 台整机（{sizing.recommended_cards} 卡）
           </div>
           <div className="mt-0.5 text-[11px] text-slate-600">
             {sizing.pd_mode !== "disabled"
               ? `1:1 PD 分离：${sizing.prefill_cards}P + ${sizing.decode_cards}D`
-              : "单机/集群混部模式"}
+              : `整机混部（${sizing.primary_sku.cards_per_node} 卡/台，支持多副本）`}
           </div>
         </div>
 
@@ -111,16 +123,19 @@ export function AscendComputePanel({
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-100 bg-slate-50/80 p-3">
-          <div className="text-[11px] text-slate-500">预估硬件 TCO 与采购</div>
+        <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3">
+          <div className="text-[11px] text-blue-700">硬件采购总价 (CapEx) 与月 TCO</div>
+          <div
+            id="ascend-capex-total"
+            className="mt-1 text-lg font-bold tabular-nums text-blue-950"
+          >
+            ¥{(sizing.hardware_capex_est_cny / 10000).toFixed(1)} 万
+          </div>
           <div
             id="ascend-monthly-tco"
-            className="mt-1 text-lg font-bold tabular-nums text-slate-950"
+            className="mt-0.5 text-[11px] tabular-nums text-slate-600"
           >
-            {fmtCny(sizing.monthly_tco_cny)}/月
-          </div>
-          <div className="mt-0.5 text-[11px] tabular-nums text-slate-600">
-            硬件参考投资约 {fmtCny(sizing.hardware_capex_est_cny)}
+            分摊月 TCO {fmtCny(sizing.monthly_tco_cny)}/月（{fmtCny(sizing.hardware_capex_est_cny)}）
           </div>
         </div>
       </div>

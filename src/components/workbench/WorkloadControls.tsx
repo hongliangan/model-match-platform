@@ -25,6 +25,7 @@ export interface WorkloadControlsProps {
   hardwareSkus: HardwareSku[];
   expertMode: boolean;
   onChange: (next: WorkloadConfig) => void;
+  onOpenHardwareConfig?: () => void;
 }
 
 const VOLUME_RANGES: Record<
@@ -47,6 +48,7 @@ export function WorkloadControls({
   hardwareSkus,
   expertMode,
   onChange,
+  onOpenHardwareConfig,
 }: WorkloadControlsProps) {
   const range = VOLUME_RANGES[workload.scenario_id] ?? {
     min: 10,
@@ -543,18 +545,106 @@ export function WorkloadControls({
         </div>
       </section>
 
-      {/* 4. 国产化昇腾算力与推理加速配置面板 */}
+      {/* 4. 国产化昇腾算力、采购总价预算与推理加速配置面板 */}
       <section className="space-y-3.5 rounded-xl border border-slate-200 bg-white p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Cpu className="h-4 w-4 text-emerald-700" />
             <h2 className="text-sm font-semibold text-slate-900">
-              4. 国产化昇腾算力与加速特性
+              4. 国产化昇腾算力与采购总价设置
             </h2>
           </div>
-          <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-            5 商用 SKU · 1:1 PD
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
+              整机 8 卡起步
+            </span>
+            {onOpenHardwareConfig && (
+              <button
+                id="open-hardware-config-shortcut"
+                type="button"
+                onClick={onOpenHardwareConfig}
+                className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700 hover:bg-blue-100"
+              >
+                维护机器与报价 →
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 硬件采购总价预算上限（CapEx） */}
+        <div className="space-y-1.5 rounded-lg border border-blue-100 bg-blue-50/40 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="max-capex-wan-input"
+              className="text-xs font-semibold text-blue-950"
+            >
+              硬件采购总价上限（CapEx，万元）
+            </label>
+            <span className="text-[10px] text-blue-700">
+              {workload.constraints.max_hardware_capex_cny
+                ? `≤ ¥${(workload.constraints.max_hardware_capex_cny / 10000).toFixed(0)} 万`
+                : "不限采购总价"}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              id="max-capex-wan-input"
+              type="number"
+              min={10}
+              max={50000}
+              step={10}
+              placeholder="留空=不限（例：200 表示 200 万以内）"
+              value={
+                workload.constraints.max_hardware_capex_cny
+                  ? Math.round(workload.constraints.max_hardware_capex_cny / 10000)
+                  : ""
+              }
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                const nextCapex =
+                  raw === ""
+                    ? null
+                    : Math.max(10, Number(raw) || 0) * 10000;
+                updateConstraints({ max_hardware_capex_cny: nextCapex });
+              }}
+              className="flex-1 rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold tabular-nums text-slate-900 placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+            />
+            <span className="text-xs text-slate-600">万元</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {(
+              [
+                { label: "不限", wan: null },
+                { label: "100万", wan: 100 },
+                { label: "200万", wan: 200 },
+                { label: "500万", wan: 500 },
+              ] as const
+            ).map((preset) => {
+              const currentWan = workload.constraints.max_hardware_capex_cny
+                ? Math.round(workload.constraints.max_hardware_capex_cny / 10000)
+                : null;
+              const active = currentWan === preset.wan;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() =>
+                    updateConstraints({
+                      max_hardware_capex_cny:
+                        preset.wan === null ? null : preset.wan * 10000,
+                    })
+                  }
+                  className={`rounded border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                    active
+                      ? "border-blue-600 bg-blue-600 text-white"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* 芯片 SKU 偏好 */}
@@ -563,7 +653,7 @@ export function WorkloadControls({
             htmlFor="ascend-chip-select"
             className="block text-xs font-medium text-slate-700"
           >
-            昇腾算力芯片偏好
+            昇腾算力芯片 / 机型偏好
           </label>
           <select
             id="ascend-chip-select"
@@ -579,7 +669,8 @@ export function WorkloadControls({
             <option value="auto">系统自动按模型规模推荐最优 SKU</option>
             {hardwareSkus.map((sku) => (
               <option key={sku.chip_id} value={sku.chip_id}>
-                {sku.display_name} — {sku.vram_gb}GB {sku.memory_type}
+                {sku.display_name} — {sku.cards_per_node}卡整机约 ¥
+                {((sku.unit_price_est_cny * sku.cards_per_node) / 10000).toFixed(0)}万
               </option>
             ))}
           </select>

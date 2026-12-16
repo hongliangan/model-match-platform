@@ -90,25 +90,35 @@ export function MultiWorkloadBar({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {workloads.length > 1 && (
+          {(workloads.length > 1 || summary.total_hardware_capex_cny > 0) && (
             <div className="flex flex-wrap items-center gap-3 text-xs">
+              {workloads.length > 1 && (
+                <div>
+                  <span className="text-slate-500">组合架构：</span>
+                  <span className="font-semibold text-slate-900">
+                    {summary.combined_architecture_label}
+                  </span>
+                </div>
+              )}
               <div>
-                <span className="text-slate-500">组合架构：</span>
-                <span className="font-semibold text-slate-900">
-                  {summary.combined_architecture_label}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500">项目月总成本：</span>
+                <span className="text-slate-500">月总成本：</span>
                 <span className="font-bold tabular-nums text-primary">
                   ¥{summary.total_monthly_cost_cny.toLocaleString("zh-CN")}/月
                 </span>
               </div>
+              {summary.total_hardware_capex_cny > 0 && (
+                <div>
+                  <span className="text-slate-500">采购总价：</span>
+                  <span className="font-bold tabular-nums text-blue-700">
+                    ¥{(summary.total_hardware_capex_cny / 10000).toFixed(1)} 万
+                  </span>
+                </div>
+              )}
               {summary.total_ascend_cards > 0 && (
                 <div>
-                  <span className="text-slate-500">昇腾总卡数：</span>
+                  <span className="text-slate-500">昇腾规模：</span>
                   <span className="font-bold tabular-nums text-emerald-700">
-                    {summary.total_ascend_cards} 卡
+                    {summary.total_ascend_cards} 卡（{summary.total_ascend_nodes} 台整机）
                   </span>
                 </div>
               )}

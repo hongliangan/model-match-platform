@@ -49,7 +49,7 @@ export function PrimaryRecommendationCard({
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
           <div className="space-y-2">
             <h2 className="text-base font-semibold text-rose-950">
-              当前硬约束条件下无合格候选模型（全部 15 个模型已被一票否决）
+              当前硬约束条件下无合格候选模型（全部 {result.pruning.all.length} 个模型已被一票否决）
             </h2>
             <p className="text-xs text-rose-800">
               系统严格执行合规与能力红线，未降级绕过约束。建议参考以下调整方向：
@@ -169,7 +169,7 @@ export function PrimaryRecommendationCard({
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3.5">
           <div className="text-[11px] font-medium text-slate-500">
-            预估月度综合成本区间（经验估算口径）
+            预估月度综合成本 / 硬件采购总价
           </div>
           <div
             id="primary-monthly-cost"
@@ -179,16 +179,22 @@ export function PrimaryRecommendationCard({
             {fmtCny(dep.estimated_monthly_cost_range_cny[1])}
           </div>
           <div className="mt-0.5 text-[11px] tabular-nums text-slate-500">
-            基准 {fmtCny(dep.estimated_monthly_cost_cny)}/月 · 等效单价约 ¥
-            {primary.effective_unit_price_cny_per_m.toFixed(2)}/M Tok
+            基准 {fmtCny(dep.estimated_monthly_cost_cny)}/月 · 单价 ¥
+            {primary.effective_unit_price_cny_per_m.toFixed(2)}/M
           </div>
+          {dep.mode !== "pure_maas" && privSizing && (
+            <div className="mt-1 text-[11px] font-semibold tabular-nums text-blue-700">
+              硬件采购总价：¥{(privSizing.hardware_capex_est_cny / 10000).toFixed(1)} 万（
+              {fmtCny(privSizing.hardware_capex_est_cny)}）
+            </div>
+          )}
         </div>
 
         <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3.5">
           <div className="text-[11px] font-medium text-slate-500">
             {dep.mode === "pure_maas"
               ? "预估首字响应与并发稳定性"
-              : "私有化昇腾算力规模（估算）"}
+              : "私有化昇腾算力规模（整机 8 卡起步）"}
           </div>
           {dep.mode !== "pure_maas" && privSizing ? (
             <>
@@ -196,14 +202,14 @@ export function PrimaryRecommendationCard({
                 id="primary-ascend-summary"
                 className="mt-1 text-lg font-bold tabular-nums text-emerald-800"
               >
-                {privSizing.recommended_cards} 卡 ·{" "}
-                {privSizing.estimated_min_vram_gb} GB 显存
+                {privSizing.recommended_nodes} 台整机 · {privSizing.recommended_cards} 卡
               </div>
               <div className="mt-0.5 text-[11px] text-slate-500">
                 {privSizing.partner_sku
                   ? `${privSizing.primary_sku.chip_family.toUpperCase()}+${privSizing.partner_sku.chip_family.toUpperCase()} 异构 1:1`
                   : privSizing.primary_sku.display_name}{" "}
-                · 利用率约 {privSizing.estimated_utilization_pct.toFixed(0)}%
+                · 显存 {privSizing.estimated_min_vram_gb}GB · 利用率约{" "}
+                {privSizing.estimated_utilization_pct.toFixed(0)}%
               </div>
             </>
           ) : (

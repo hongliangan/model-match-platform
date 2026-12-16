@@ -46,6 +46,7 @@ export const ScenarioConstraintsSchema = z.object({
   required_context_k: z.number().int().positive(),
   require_vision: z.boolean(),
   max_vram_gb: z.number().finite().positive().nullable(),
+  max_hardware_capex_cny: z.number().finite().positive().nullable().optional(),
   require_ha_failover: z.boolean(),
 });
 
@@ -66,7 +67,11 @@ export const TrafficProfileSchema = z.object({
 export type TrafficProfile = z.infer<typeof TrafficProfileSchema>;
 
 export const AscendDefaultsSchema = z.object({
-  preferred_chip: z.enum(["auto", ...ASCEND_SKU_IDS]),
+  preferred_chip: z.union([
+    z.literal("auto"),
+    z.enum(ASCEND_SKU_IDS),
+    z.string().min(1),
+  ]),
   form_factor: z.union([z.literal("auto"), FormFactorSchema]),
   air_cooled_only: z.boolean(),
   enable_pd_1to1: z.boolean(),

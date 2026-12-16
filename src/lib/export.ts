@@ -310,12 +310,23 @@ export interface AscendProcurementItem {
   display_name: string;
   vram_gb: number;
   memory_type: string;
+  cards_per_node: number;
   total_cards: number;
+  total_nodes: number;
+  unit_price_est_cny: number;
+  node_price_est_cny: number;
+  total_capex_cny: number;
   workloads: string[];
 }
 
+const FORM_FACTOR_CAPEX_OVERHEAD: Record<string, number> = {
+  standard_8card: 1.0,
+  superpod_air: 1.08,
+  superpod_liquid: 1.12,
+};
+
 /**
- * 跨多子环节汇总昇腾硬件采购清单（按芯片型号聚合卡数，精确拆分 950PR + 950DT 异构 1:1 配比）。
+ * 跨多子环节汇总昇腾硬件采购清单（按芯片型号聚合卡数、整机台数与采购总价，精确拆分 950PR + 950DT 异构 1:1 配比）。
  */
 export function aggregateAscendProcurement(
   summary: MultiWorkloadSummary,
@@ -327,13 +338,20 @@ export function aggregateAscendProcurement(
     displayName: string,
     vramGb: number,
     memoryType: string,
+    cardsPerNode: number,
+    unitPriceCny: number,
     cards: number,
+    capexCny: number,
     workloadName: string,
   ) => {
     if (cards <= 0) return;
+    const nodeSize = Math.max(8, cardsPerNode);
+    const nodes = Math.max(1, Math.ceil(cards / nodeSize));
     const existing = map.get(chipId);
     if (existing) {
       existing.total_cards += cards;
+      existing.total_nodes = Math.ceil(existing.total_cards / existing.cards_per_node);
+      existing.total_capex_cny += Math.round(capexCny);
       if (!existing.workloads.includes(workloadName)) {
         existing.workloads.push(workloadName);
       }
@@ -343,7 +361,12 @@ export function aggregateAscendProcurement(
         display_name: displayName,
         vram_gb: vramGb,
         memory_type: memoryType,
+        cards_per_node: nodeSize,
         total_cards: cards,
+        total_nodes: nodes,
+        unit_price_est_cny: unitPriceCny,
+        node_price_est_cny: unitPriceCny * nodeSize,
+        total_capex_cny: Math.round(capexCny),
         workloads: [workloadName],
       });
     }
@@ -356,14 +379,23 @@ export function aggregateAscendProcurement(
       res.primary?.ascend_sizing;
     if (!sizing) continue;
 
+    const overhead = FORM_FACTOR_CAPEX_OVERHEAD[sizing.form_factor] ?? 1.0;
+
     if (sizing.partner_sku && sizing.pd_mode === "heterogeneous_1to1_950") {
       // 异构 1:1：partner_sku 承担 Prefill，primary_sku 承担 Decode
+      const prefillCapex =
+        sizing.prefill_cards * sizing.partner_sku.unit_price_est_cny * overhead;
+      const decodeCapex =
+        sizing.decode_cards * sizing.primary_sku.unit_price_est_cny * overhead;
       addCards(
         sizing.partner_sku.chip_id,
         sizing.partner_sku.display_name,
         sizing.partner_sku.vram_gb,
         sizing.partner_sku.memory_type,
+        sizing.partner_sku.cards_per_node,
+        sizing.partner_sku.unit_price_est_cny,
         sizing.prefill_cards,
+        prefillCapex,
         res.workload.name,
       );
       addCards(
@@ -371,7 +403,10 @@ export function aggregateAscendProcurement(
         sizing.primary_sku.display_name,
         sizing.primary_sku.vram_gb,
         sizing.primary_sku.memory_type,
+        sizing.primary_sku.cards_per_node,
+        sizing.primary_sku.unit_price_est_cny,
         sizing.decode_cards,
+        decodeCapex,
         res.workload.name,
       );
     } else {
@@ -380,7 +415,10 @@ export function aggregateAscendProcurement(
         sizing.primary_sku.display_name,
         sizing.primary_sku.vram_gb,
         sizing.primary_sku.memory_type,
+        sizing.primary_sku.cards_per_node,
+        sizing.primary_sku.unit_price_est_cny,
         sizing.recommended_cards,
+        sizing.hardware_capex_est_cny,
         res.workload.name,
       );
     }
@@ -408,13 +446,20 @@ export function buildMarkdownProposal(
   lines.push(`- **推荐总体架构**：${summary.combined_architecture_label}`);
   lines.push(`- **包含子环节数**：${summary.results.length} 个`);
   lines.push(
-    `- **预估月度总成本区间**：**${fmtCny(summary.total_monthly_cost_range_cny[0])} – ${fmtCny(summary.total_monthly_cost_range_cny[1])}**（基准 ${fmtCny(summary.total_monthly_cost_cny)}）`,
+    `- **预估月度总成本区间**：**${fmtCny(summary.total_monthly_cost_range_cny[0])} – ${fmtCny(summary.total_monthly_cost_range_cny[1])}**（基准 ${fmtCny(summary.total_monthly_cost_cny)}/月）`,
   );
+  if (summary.total_hardware_capex_cny > 0) {
+    lines.push(
+      `- **一次性硬件采购总价（CapEx）**：**${fmtCny(summary.total_hardware_capex_cny)}**（约 ${(summary.total_hardware_capex_cny / 10000).toFixed(1)} 万元，整机 8 卡起步）`,
+    );
+  }
   lines.push(
     `- **预估月度总 Token 量**：${summary.total_monthly_millions_tokens.toFixed(1)}M Tokens`,
   );
   if (summary.total_ascend_cards > 0) {
-    lines.push(`- **私有化昇腾算力总卡数**：${summary.total_ascend_cards} 卡`);
+    lines.push(
+      `- **私有化昇腾算力总规模**：${summary.total_ascend_cards} 卡（共 ${summary.total_ascend_nodes} 台整机）`,
+    );
   }
   lines.push("");
 
@@ -422,23 +467,32 @@ export function buildMarkdownProposal(
   if (summary.results.length > 1) {
     lines.push("### 全项目子环节配置汇总表");
     lines.push("");
-    lines.push("| 序号 | 子环节名称 | 部署形态 | 主推模型 | 昇腾算力 / 计费 | 预估月成本 |");
-    lines.push("| :--- | :--- | :--- | :--- | :--- | :--- |");
+    lines.push(
+      "| 序号 | 子环节名称 | 部署形态 | 主推模型 | 昇腾算力 / 计费 | 采购总价 (CapEx) | 预估月成本 |",
+    );
+    lines.push("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |");
     summary.results.forEach((res, idx) => {
       if (!res.primary || !res.deployment) {
-        lines.push(`| #${idx + 1} | ${res.workload.name} | 约束过严（无候选） | — | — | — |`);
+        lines.push(
+          `| #${idx + 1} | ${res.workload.name} | 约束过严（无候选） | — | — | — | — |`,
+        );
         return;
       }
       const dep = res.deployment;
-      const priv = dep.primary_private_candidate?.ascend_sizing ?? res.primary.ascend_sizing;
+      const priv =
+        dep.primary_private_candidate?.ascend_sizing ?? res.primary.ascend_sizing;
       const computeLabel =
         dep.mode === "pure_maas"
           ? "按量 MaaS API"
           : priv
-            ? `${priv.partner_sku ? `${priv.partner_sku.display_name}+${priv.primary_sku.display_name}` : priv.primary_sku.display_name}（${priv.recommended_cards} 卡）`
+            ? `${priv.partner_sku ? `${priv.partner_sku.display_name}+${priv.primary_sku.display_name}` : priv.primary_sku.display_name}（${priv.recommended_cards} 卡 / ${priv.recommended_nodes} 台）`
             : "私有化部署";
+      const capexLabel =
+        dep.mode === "pure_maas" || !priv
+          ? "¥0（按量）"
+          : fmtCny(priv.hardware_capex_est_cny);
       lines.push(
-        `| #${idx + 1} | ${res.workload.name} | ${dep.mode_label} | ${res.primary.model.display_name} | ${computeLabel} | ${fmtCny(dep.estimated_monthly_cost_cny)}/月 |`,
+        `| #${idx + 1} | ${res.workload.name} | ${dep.mode_label} | ${res.primary.model.display_name} | ${computeLabel} | ${capexLabel} | ${fmtCny(dep.estimated_monthly_cost_cny)}/月 |`,
       );
     });
     lines.push("");
@@ -447,15 +501,20 @@ export function buildMarkdownProposal(
   // 昇腾硬件采购汇总清单
   const procurement = aggregateAscendProcurement(summary);
   if (procurement.length > 0) {
-    lines.push("### 昇腾硬件采购汇总清单");
+    lines.push("### 昇腾硬件采购汇总清单（整机 8 卡起步）");
     lines.push("");
-    lines.push("| 芯片型号 | 显存与介质 | 汇总卡数 | 涉及业务环节 |");
-    lines.push("| :--- | :--- | :--- | :--- |");
+    lines.push(
+      "| 芯片型号 | 显存与介质 | 整机台数 | 汇总卡数 | 单台参考价 | 采购总价 (CapEx) | 涉及业务环节 |",
+    );
+    lines.push("| :--- | :--- | :--- | :--- | :--- | :--- | :--- |");
     for (const item of procurement) {
       lines.push(
-        `| ${item.display_name} | ${item.vram_gb}GB ${item.memory_type} | **${item.total_cards} 卡** | ${item.workloads.join("、")} |`,
+        `| ${item.display_name} | ${item.vram_gb}GB ${item.memory_type} | ${item.total_nodes} 台（${item.cards_per_node}卡/台） | **${item.total_cards} 卡** | ${fmtCny(item.node_price_est_cny)}/台 | **${fmtCny(item.total_capex_cny)}** | ${item.workloads.join("、")} |`,
       );
     }
+    lines.push(
+      `| **合计** | — | **${summary.total_ascend_nodes} 台** | **${summary.total_ascend_cards} 卡** | — | **${fmtCny(summary.total_hardware_capex_cny)}** | — |`,
+    );
     lines.push("");
   }
 

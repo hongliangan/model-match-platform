@@ -391,17 +391,53 @@ describe("M2 核心决策引擎单元测试", () => {
       );
     });
 
-    it("经济性原则：轻量批量票据与高并发客服优先选用小体量/极低价模型，避免大炮打蚊子", () => {
-      // 1) 涉密批量票据 OCR（alpha=0.15）：主推 ≤14B 轻量多模态模型，单机 910B 32G 少卡搞定
+    it("经济性原则与最小整机 8 卡起步铁律：严禁推荐买不到的散卡，且支持采购总价预算上限与自定义报价联动", () => {
+      // 1) 涉密批量票据 OCR（alpha=0 极致省钱）：主推 ≤14B 轻量多模态模型，但必须整机 8 卡起步（1 台 910B 32G，绝不出现 1/2/4 张散卡）
       const wlOcrPrivate = getScenarioWorkload("batch_ocr_processing");
+      wlOcrPrivate.alpha = 0;
       wlOcrPrivate.constraints.strict_data_residency = true;
       const ocrRes = evaluateWorkload(wlOcrPrivate, registries);
       expect(ocrRes.has_empty_pool).toBe(false);
       expect(ocrRes.primary!.model.total_params_b).toBeLessThanOrEqual(14);
       expect(ocrRes.primary!.ascend_sizing?.primary_sku.chip_id).toBe("910b_32g");
-      expect(ocrRes.primary!.ascend_sizing?.recommended_cards).toBeLessThanOrEqual(4);
+      expect(ocrRes.primary!.ascend_sizing?.recommended_cards).toBe(8);
+      expect(ocrRes.primary!.ascend_sizing?.recommended_nodes).toBe(1);
 
-      // 2) 允许出域高并发客服（alpha=0.20）：主推极低价经济 API 或轻量模型，绝不选用高价旗舰
+      // 2) 开启 1:1 PD 分离时，Prefill 与 Decode 各至少 1 台 8 卡整机（≥ 16 卡）
+      const wlCode = getScenarioWorkload("code_assistant_debug");
+      wlCode.alpha = 0;
+      wlCode.ascend.enable_pd_1to1 = true;
+      const codeRes = evaluateWorkload(wlCode, registries);
+      expect(codeRes.has_empty_pool).toBe(false);
+      expect(codeRes.primary!.ascend_sizing!.prefill_cards).toBeGreaterThanOrEqual(8);
+      expect(codeRes.primary!.ascend_sizing!.decode_cards).toBeGreaterThanOrEqual(8);
+      expect(codeRes.primary!.ascend_sizing!.recommended_cards).toBeGreaterThanOrEqual(16);
+      expect(codeRes.primary!.ascend_sizing!.recommended_cards % 8).toBe(0);
+
+      // 3) 采购总价预算上限（100 万元）剪枝超出预算的昂贵机型，保留单台 910B 32G/64G
+      const wlCapex = getScenarioWorkload("enterprise_rag_office");
+      wlCapex.constraints.max_hardware_capex_cny = 1_000_000;
+      const capexRes = evaluateWorkload(wlCapex, registries);
+      expect(capexRes.has_empty_pool).toBe(false);
+      expect(
+        capexRes.primary!.ascend_sizing!.hardware_capex_est_cny,
+      ).toBeLessThanOrEqual(1_000_000);
+      const capexRejected = capexRes.pruning.rejected.filter((r) =>
+        r.triggered_rules.includes("capex_budget"),
+      );
+      expect(capexRejected.length).toBeGreaterThan(0);
+
+      // 4) 手工调整硬件单卡报价实时联动整机采购总价
+      const customHw = structuredClone(registries.hardwareRegistry);
+      const sku32 = customHw.skus.find((s) => s.chip_id === "910b_32g")!;
+      sku32.unit_price_est_cny = 50000; // 8 卡整机 = 40 万
+      const customRegistries = { ...registries, hardwareRegistry: customHw };
+      const customOcrRes = evaluateWorkload(wlOcrPrivate, customRegistries);
+      expect(
+        customOcrRes.primary!.ascend_sizing!.hardware_capex_est_cny,
+      ).toBe(400_000);
+
+      // 5) 允许出域高并发客服（alpha=0.20）：主推极低价经济 API 或轻量模型，绝不选用高价旗舰
       const wlCs = getScenarioWorkload("high_concurrency_cs");
       const csRes = evaluateWorkload(wlCs, registries);
       expect(csRes.has_empty_pool).toBe(false);

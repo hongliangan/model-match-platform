@@ -215,16 +215,35 @@ export function FullProposalModal({
                   <div className="mt-1 text-xs font-bold leading-snug text-slate-950">
                     {summary.combined_architecture_label}
                   </div>
+                  <div className="mt-1 text-[11px] text-slate-500">
+                    月流量 {summary.total_monthly_millions_tokens.toFixed(1)}M Tokens
+                  </div>
                 </div>
 
                 <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3.5">
                   <div className="text-[11px] font-medium text-blue-700">
-                    项目月度总预算（基准）
+                    一次性硬件采购总价 (CapEx)
                   </div>
                   <div className="mt-1 text-lg font-bold tabular-nums text-blue-950">
-                    {fmtCny(summary.total_monthly_cost_cny)}/月
+                    {summary.total_hardware_capex_cny > 0
+                      ? `¥${(summary.total_hardware_capex_cny / 10000).toFixed(1)} 万`
+                      : "¥0（纯按量 MaaS）"}
                   </div>
                   <div className="text-[11px] text-blue-700/80">
+                    {summary.total_hardware_capex_cny > 0
+                      ? `${fmtCny(summary.total_hardware_capex_cny)}（整机 8 卡起步）`
+                      : "无本地买卡投入"}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-3.5">
+                  <div className="text-[11px] font-medium text-indigo-700">
+                    项目月度总预算（分摊 TCO）
+                  </div>
+                  <div className="mt-1 text-lg font-bold tabular-nums text-indigo-950">
+                    {fmtCny(summary.total_monthly_cost_cny)}/月
+                  </div>
+                  <div className="text-[11px] text-indigo-700/80">
                     区间 {fmtCny(summary.total_monthly_cost_range_cny[0])} –{" "}
                     {fmtCny(summary.total_monthly_cost_range_cny[1])}
                   </div>
@@ -232,27 +251,15 @@ export function FullProposalModal({
 
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3.5">
                   <div className="text-[11px] font-medium text-emerald-700">
-                    私有化昇腾总卡数
+                    私有化昇腾整机规模
                   </div>
                   <div className="mt-1 text-lg font-bold tabular-nums text-emerald-950">
-                    {summary.total_ascend_cards} 卡
+                    {summary.total_ascend_nodes} 台整机（{summary.total_ascend_cards} 卡）
                   </div>
                   <div className="text-[11px] text-emerald-700/80">
                     {procurement.length > 0
-                      ? `涉及 ${procurement.length} 类昇腾商用 SKU`
+                      ? `涉及 ${procurement.length} 类昇腾商用机型`
                       : "全外部 MaaS，无本地买卡需求"}
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-                  <div className="text-[11px] font-medium text-slate-500">
-                    月总业务流量
-                  </div>
-                  <div className="mt-1 text-lg font-bold tabular-nums text-slate-950">
-                    {summary.total_monthly_millions_tokens.toFixed(1)}M
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    覆盖 {summary.results.length} 个子环节负载
                   </div>
                 </div>
               </div>
@@ -264,15 +271,15 @@ export function FullProposalModal({
                   各子环节模型与部署配置清单
                 </h3>
                 <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+                  <table className="w-full min-w-[860px] border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600">
                         <th className="px-3 py-2.5">环节</th>
                         <th className="px-3 py-2.5">部署形态 / 安全</th>
                         <th className="px-3 py-2.5">主推模型</th>
                         <th className="px-3 py-2.5">互备 / 峰值溢出</th>
-                        <th className="px-3 py-2.5">昇腾算力 / 计费</th>
-                        <th className="px-3 py-2.5">并发与时延估算</th>
+                        <th className="px-3 py-2.5">昇腾整机 / 计费</th>
+                        <th className="px-3 py-2.5 text-right">采购总价 (CapEx)</th>
                         <th className="px-3 py-2.5 text-right">月成本</th>
                       </tr>
                     </thead>
@@ -296,7 +303,7 @@ export function FullProposalModal({
                               </div>
                               <div className="text-[11px] text-slate-500">
                                 月 {res.traffic.monthly_millions_tokens.toFixed(1)}M
-                                Tokens
+                                Tokens · {res.traffic.estimated_peak_concurrency} 并发
                               </div>
                             </td>
 
@@ -363,8 +370,8 @@ export function FullProposalModal({
                                       : privSizing.primary_sku.display_name}
                                   </div>
                                   <div className="text-slate-500">
-                                    {privSizing.recommended_cards} 卡（
-                                    {privSizing.form_factor_label}）
+                                    {privSizing.recommended_nodes} 台整机（
+                                    {privSizing.recommended_cards} 卡）
                                   </div>
                                 </div>
                               ) : (
@@ -374,16 +381,10 @@ export function FullProposalModal({
                               )}
                             </td>
 
-                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-700">
-                              <div>
-                                {res.traffic.estimated_peak_concurrency} 并发
-                              </div>
-                              {primary && (
-                                <div className="text-[10px] text-slate-500">
-                                  TTFT {primary.estimated_ttft_ms}ms · TPOT{" "}
-                                  {primary.estimated_tpot_ms.toFixed(1)}ms
-                                </div>
-                              )}
+                            <td className="px-3 py-2.5 text-right font-mono font-semibold text-blue-800">
+                              {dep && dep.mode !== "pure_maas" && privSizing
+                                ? `¥${(privSizing.hardware_capex_est_cny / 10000).toFixed(1)} 万`
+                                : "¥0"}
                             </td>
 
                             <td className="px-3 py-2.5 text-right font-mono font-bold text-slate-950">
@@ -404,15 +405,18 @@ export function FullProposalModal({
                 <div className="space-y-2">
                   <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
                     <Cpu className="h-4 w-4 text-emerald-600" />
-                    昇腾国产化硬件采购汇总清单（跨子环节聚合）
+                    昇腾国产化硬件采购汇总清单（整机 8 卡起步 · 跨子环节聚合）
                   </h3>
                   <div className="overflow-x-auto rounded-lg border border-emerald-200/80 bg-emerald-50/20">
-                    <table className="w-full border-collapse text-left text-xs">
+                    <table className="w-full min-w-[760px] border-collapse text-left text-xs">
                       <thead>
                         <tr className="border-b border-emerald-200/70 bg-emerald-50/60 text-[11px] font-semibold text-emerald-900">
                           <th className="px-3 py-2">芯片型号</th>
-                          <th className="px-3 py-2">显存与介质（锁定）</th>
-                          <th className="px-3 py-2">汇总采购卡数</th>
+                          <th className="px-3 py-2">显存与介质</th>
+                          <th className="px-3 py-2">整机台数</th>
+                          <th className="px-3 py-2">汇总卡数</th>
+                          <th className="px-3 py-2 text-right">单台整机参考价</th>
+                          <th className="px-3 py-2 text-right">采购总价 (CapEx)</th>
                           <th className="px-3 py-2">服务业务环节</th>
                         </tr>
                       </thead>
@@ -425,14 +429,41 @@ export function FullProposalModal({
                             <td className="px-3 py-2 font-mono text-slate-700">
                               {item.vram_gb}GB {item.memory_type}
                             </td>
+                            <td className="px-3 py-2 font-mono font-semibold text-slate-900">
+                              {item.total_nodes} 台（{item.cards_per_node}卡/台）
+                            </td>
                             <td className="px-3 py-2 font-mono font-bold text-emerald-800">
                               {item.total_cards} 卡
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono text-slate-700">
+                              ¥{(item.node_price_est_cny / 10000).toFixed(1)} 万/台
+                            </td>
+                            <td className="px-3 py-2 text-right font-mono font-bold text-blue-900">
+                              {fmtCny(item.total_capex_cny)}
                             </td>
                             <td className="px-3 py-2 text-slate-600">
                               {item.workloads.join("、")}
                             </td>
                           </tr>
                         ))}
+                        <tr className="border-t-2 border-emerald-200 bg-emerald-50/80 font-bold text-slate-950">
+                          <td className="px-3 py-2">合计</td>
+                          <td className="px-3 py-2">—</td>
+                          <td className="px-3 py-2 font-mono">
+                            {summary.total_ascend_nodes} 台整机
+                          </td>
+                          <td className="px-3 py-2 font-mono text-emerald-900">
+                            {summary.total_ascend_cards} 卡
+                          </td>
+                          <td className="px-3 py-2 text-right">—</td>
+                          <td className="px-3 py-2 text-right font-mono text-blue-950">
+                            {fmtCny(summary.total_hardware_capex_cny)}（¥
+                            {(summary.total_hardware_capex_cny / 10000).toFixed(1)} 万）
+                          </td>
+                          <td className="px-3 py-2 text-slate-500">
+                            含形态系数折算
+                          </td>
+                        </tr>
                       </tbody>
                     </table>
                   </div>

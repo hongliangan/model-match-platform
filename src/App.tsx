@@ -1,6 +1,11 @@
 import { useMemo, useState } from "react";
-import { Award, LayoutDashboard, SlidersHorizontal } from "lucide-react";
-import { loadAllRegistries, type ScenarioPreset } from "@/schemas";
+import { Award, Cpu, LayoutDashboard, SlidersHorizontal } from "lucide-react";
+import {
+  loadAllRegistries,
+  validateHardwareRegistry,
+  type HardwareRegistry,
+  type ScenarioPreset,
+} from "@/schemas";
 import {
   createWorkloadFromScenario,
   evaluateMultiWorkloads,
@@ -8,7 +13,10 @@ import {
 } from "@/engine";
 import { ScenarioSelector } from "@/components/workbench/ScenarioSelector";
 import { WorkloadControls } from "@/components/workbench/WorkloadControls";
-import { MultiWorkloadBar, MAX_SUB_WORKLOADS } from "@/components/workbench/MultiWorkloadBar";
+import {
+  MultiWorkloadBar,
+  MAX_SUB_WORKLOADS,
+} from "@/components/workbench/MultiWorkloadBar";
 import { FullProposalModal } from "@/components/workbench/FullProposalModal";
 import { ExportToolbar } from "@/components/workbench/ExportToolbar";
 import { PrimaryRecommendationCard } from "@/components/workbench/PrimaryRecommendationCard";
@@ -17,15 +25,37 @@ import { AscendComputePanel } from "@/components/workbench/AscendComputePanel";
 import { ChartsSection } from "@/components/workbench/ChartsSection";
 import { WhiteBoxExplanation } from "@/components/workbench/WhiteBoxExplanation";
 import { ModelsAndBenchmarksPage } from "@/components/benchmarks/ModelsAndBenchmarksPage";
+import { HardwareConfigPage } from "@/components/hardware/HardwareConfigPage";
 import { Switch } from "@/components/ui/switch";
 
-const registries = loadAllRegistries();
-const defaultScenario = registries.scenariosPresets.scenarios[0];
+const baseRegistries = loadAllRegistries();
+const defaultScenario = baseRegistries.scenariosPresets.scenarios[0];
+const HARDWARE_STORAGE_KEY = "model_match_custom_hardware_registry_v1";
 
-type ActiveView = "workbench" | "benchmarks";
+function loadInitialHardwareState(): {
+  registry: HardwareRegistry;
+  customized: boolean;
+} {
+  if (typeof window === "undefined") {
+    return { registry: baseRegistries.hardwareRegistry, customized: false };
+  }
+  try {
+    const raw = window.localStorage.getItem(HARDWARE_STORAGE_KEY);
+    if (!raw) {
+      return { registry: baseRegistries.hardwareRegistry, customized: false };
+    }
+    const validated = validateHardwareRegistry(JSON.parse(raw));
+    return { registry: validated, customized: true };
+  } catch {
+    return { registry: baseRegistries.hardwareRegistry, customized: false };
+  }
+}
+
+type ActiveView = "workbench" | "benchmarks" | "hardware";
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("workbench");
+  const [hardwareState, setHardwareState] = useState(loadInitialHardwareState);
   const [workloads, setWorkloads] = useState<WorkloadConfig[]>(() => [
     createWorkloadFromScenario(defaultScenario, "wl_1"),
   ]);
@@ -33,9 +63,38 @@ export default function App() {
   const [expertMode, setExpertMode] = useState<boolean>(false);
   const [showFullProposal, setShowFullProposal] = useState<boolean>(false);
 
+  const registries = useMemo(
+    () => ({
+      ...baseRegistries,
+      hardwareRegistry: hardwareState.registry,
+    }),
+    [hardwareState.registry],
+  );
+
+  const handleUpdateHardwareRegistry = (next: HardwareRegistry) => {
+    setHardwareState({ registry: next, customized: true });
+    try {
+      window.localStorage.setItem(HARDWARE_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // 忽略无痕/配额受限存储异常，内存态仍实时生效
+    }
+  };
+
+  const handleResetHardwareRegistry = () => {
+    setHardwareState({
+      registry: baseRegistries.hardwareRegistry,
+      customized: false,
+    });
+    try {
+      window.localStorage.removeItem(HARDWARE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
   const summary = useMemo(
     () => evaluateMultiWorkloads(workloads, registries),
-    [workloads],
+    [workloads, registries],
   );
 
   const activeIndex = Math.max(
@@ -68,7 +127,6 @@ export default function App() {
   const handleAddSubWorkload = () => {
     if (workloads.length >= MAX_SUB_WORKLOADS) return;
     const nextIdx = workloads.length + 1;
-    // 默认选择一套互补场景（如当前为合同深审，添加批量初筛或智能客服，方便体验 L1+L3 级联组合）
     const nextScenario =
       registries.scenariosPresets.scenarios[
         workloads.length % registries.scenariosPresets.scenarios.length
@@ -97,6 +155,7 @@ export default function App() {
 
   const modelCount = registries.modelsRegistry.models.length;
   const leaderboardCount = registries.benchmarksTop10.leaderboards.length;
+  const skuCount = registries.hardwareRegistry.skus.length;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -110,13 +169,13 @@ export default function App() {
               </h1>
               <p className="text-xs text-slate-500">
                 白盒选型工作台 · {modelCount} 标杆模型 · {leaderboardCount} 权威
-                Benchmark Top 10 · 5 昇腾商用 SKU
+                Benchmark Top 10 · {skuCount} 算力机型（整机 8 卡起步）
               </p>
             </div>
 
             <nav
               aria-label="主视图切换"
-              className="no-print inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
+              className="no-print inline-flex flex-wrap items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5"
             >
               <button
                 id="nav-tab-workbench"
@@ -144,6 +203,25 @@ export default function App() {
                 <Award className="h-3.5 w-3.5" />
                 模型库与 Benchmark 榜单
               </button>
+              <button
+                id="nav-tab-hardware"
+                type="button"
+                onClick={() => setActiveView("hardware")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  activeView === "hardware"
+                    ? "bg-white text-slate-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Cpu className="h-3.5 w-3.5" />
+                硬件机器与报价
+                {hardwareState.customized && (
+                  <span
+                    title="已使用自定义机器报价"
+                    className="h-1.5 w-1.5 rounded-full bg-blue-600"
+                  />
+                )}
+              </button>
             </nav>
           </div>
 
@@ -170,10 +248,18 @@ export default function App() {
         </div>
       </header>
 
-      {/* 主体：按主视图渲染工作台或模型库/Benchmark 独立页 */}
+      {/* 主体：按主视图渲染工作台、模型库或硬件机器与报价维护页 */}
       <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6">
         {activeView === "benchmarks" ? (
           <ModelsAndBenchmarksPage registries={registries} />
+        ) : activeView === "hardware" ? (
+          <HardwareConfigPage
+            hardwareRegistry={hardwareState.registry}
+            isCustomized={hardwareState.customized}
+            onUpdateRegistry={handleUpdateHardwareRegistry}
+            onResetDefault={handleResetHardwareRegistry}
+            onBackToWorkbench={() => setActiveView("workbench")}
+          />
         ) : (
           <>
             <MultiWorkloadBar
@@ -202,6 +288,7 @@ export default function App() {
                   hardwareSkus={registries.hardwareRegistry.skus}
                   expertMode={expertMode}
                   onChange={handleUpdateActiveWorkload}
+                  onOpenHardwareConfig={() => setActiveView("hardware")}
                 />
               </aside>
 
@@ -227,6 +314,7 @@ export default function App() {
                               activeResult.primary
                             ).model.display_name
                           }
+                          onEditHardware={() => setActiveView("hardware")}
                         />
                       )}
 

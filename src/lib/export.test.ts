@@ -28,7 +28,7 @@ describe("M4 导出模块与价格同步校验", () => {
     expect(md).not.toContain("NaN");
   });
 
-  it("多子环节完整方案（7 个环节并行）正确汇总总表与昇腾采购清单且卡数严格对齐", () => {
+  it("多子环节完整方案（7 个环节并行）正确汇总总表、整机 8 卡起步与采购总价清单", () => {
     const workloads = registries.scenariosPresets.scenarios.map((sc, idx) =>
       createWorkloadFromScenario(sc, `wl_multi_${idx + 1}`),
     );
@@ -38,14 +38,27 @@ describe("M4 导出模块与价格同步校验", () => {
       (acc, item) => acc + item.total_cards,
       0,
     );
+    const aggregatedTotalCapex = procurement.reduce(
+      (acc, item) => acc + item.total_capex_cny,
+      0,
+    );
 
     expect(summary.results).toHaveLength(7);
     expect(aggregatedTotalCards).toBe(summary.total_ascend_cards);
     expect(procurement.length).toBeGreaterThan(0);
+    for (const item of procurement) {
+      expect(item.total_cards).toBeGreaterThanOrEqual(8);
+      expect(item.total_cards % item.cards_per_node).toBe(0);
+      expect(item.total_nodes).toBeGreaterThanOrEqual(1);
+    }
+    expect(Math.abs(aggregatedTotalCapex - summary.total_hardware_capex_cny)).toBeLessThanOrEqual(
+      procurement.length * 2,
+    );
 
     const md = buildMarkdownProposal(summary, registries);
     expect(md).toContain("### 全项目子环节配置汇总表");
-    expect(md).toContain("### 昇腾硬件采购汇总清单");
+    expect(md).toContain("### 昇腾硬件采购汇总清单（整机 8 卡起步）");
+    expect(md).toContain("一次性硬件采购总价（CapEx）");
     expect(md).toContain("## 环节 7：");
     expect(md).not.toContain("NaN");
   });
