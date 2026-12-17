@@ -1,16 +1,24 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Award,
   BookOpen,
   CheckCircle2,
+  Circle,
+  Clock,
   Cpu,
   Database,
   ExternalLink,
   Globe,
+  Loader2,
+  RefreshCw,
+  RotateCcw,
   Search,
   Server,
   ShieldCheck,
   Sparkles,
+  X,
+  XCircle,
 } from "lucide-react";
 import {
   CAPABILITY_DIMENSIONS,
@@ -19,11 +27,79 @@ import {
   type ModelEntry,
   type ValidatedRegistries,
 } from "@/schemas";
+import {
+  runLiveBenchmarkSync,
+  type LiveSyncProgressState,
+  type LiveSyncResult,
+  type SyncStepStatus,
+} from "@/lib/liveSync";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface ModelsAndBenchmarksPageProps {
   registries: ValidatedRegistries;
+  lastSyncedAt: string | null;
+  isSynced: boolean;
+  onApplySyncedData: (result: LiveSyncResult) => void;
+  onResetSyncedData: () => void;
+}
+
+function formatSyncTimestamp(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function renderStepStatusIcon(status: SyncStepStatus) {
+  switch (status) {
+    case "running":
+      return <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-600" />;
+    case "done":
+      return <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />;
+    case "skipped":
+      return <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />;
+    case "error":
+      return <XCircle className="h-4 w-4 shrink-0 text-red-600" />;
+    case "pending":
+    default:
+      return <Circle className="h-4 w-4 shrink-0 text-slate-300" />;
+  }
+}
+
+function getStepStatusLabel(status: SyncStepStatus): {
+  text: string;
+  className: string;
+} {
+  switch (status) {
+    case "running":
+      return {
+        text: "执行中",
+        className: "border-blue-200 bg-blue-50 text-blue-700",
+      };
+    case "done":
+      return {
+        text: "已完成",
+        className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+      };
+    case "skipped":
+      return {
+        text: "已降级跳过",
+        className: "border-amber-200 bg-amber-50 text-amber-700",
+      };
+    case "error":
+      return {
+        text: "异常回滚",
+        className: "border-red-200 bg-red-50 text-red-700",
+      };
+    case "pending":
+    default:
+      return {
+        text: "等待中",
+        className: "border-slate-200 bg-slate-50 text-slate-500",
+      };
+  }
 }
 
 type ModelFilter =
@@ -98,6 +174,10 @@ function getScoreBadgeClass(score: number): string {
 
 export function ModelsAndBenchmarksPage({
   registries,
+  lastSyncedAt,
+  isSynced,
+  onApplySyncedData,
+  onResetSyncedData,
 }: ModelsAndBenchmarksPageProps) {
   const { modelsRegistry, benchmarksTop10, hardwareRegistry } = registries;
   const leaderboards = benchmarksTop10.leaderboards;
@@ -110,6 +190,46 @@ export function ModelsAndBenchmarksPage({
   const [highlightedModelId, setHighlightedModelId] = useState<string | null>(
     null,
   );
+  const [syncProgress, setSyncProgress] =
+    useState<LiveSyncProgressState | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+
+  const isSyncing = syncProgress?.running ?? false;
+
+  useEffect(() => {
+    if (!isSyncing) return;
+    const timer = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, 120);
+    return () => window.clearInterval(timer);
+  }, [isSyncing]);
+
+  const handleManualSync = async () => {
+    if (isSyncing) return;
+    setNowTick(Date.now());
+    const result = await runLiveBenchmarkSync(
+      modelsRegistry,
+      benchmarksTop10,
+      (progress) => {
+        setSyncProgress(progress);
+      },
+    );
+    onApplySyncedData(result);
+  };
+
+  const handleResetSnapshot = () => {
+    if (isSyncing) return;
+    onResetSyncedData();
+    setSyncProgress(null);
+  };
+
+  const elapsedSec = syncProgress
+    ? Math.max(
+        0,
+        ((syncProgress.finished_at ?? nowTick) - syncProgress.started_at) /
+          1000,
+      ).toFixed(1)
+    : "0.0";
 
   const activeLeaderboard =
     leaderboards.find((lb) => lb.benchmark_id === activeBenchmarkId) ??
@@ -188,6 +308,192 @@ export function ModelsAndBenchmarksPage({
 
   return (
     <div className="space-y-6">
+      {/* 顶部手动实时更新控制条 + 分步进度面板 */}
+      <Card className="border-slate-200/90 bg-white">
+        <CardContent className="space-y-4 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-slate-950">
+                  Benchmark 榜单与 MaaS 单价实时更新
+                </h2>
+                {isSynced && lastSyncedAt ? (
+                  <Badge
+                    variant="outline"
+                    className="border-emerald-200 bg-emerald-50 font-mono text-[11px] text-emerald-800"
+                  >
+                    <Clock className="mr-1 h-3 w-3" />
+                    最近同步：{formatSyncTimestamp(lastSyncedAt)}
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="outline"
+                    className="border-slate-200 bg-slate-50 font-mono text-[11px] text-slate-600"
+                  >
+                    当前使用内置快照（{benchmarksTop10.updated_at}）
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-slate-600">
+                点击右侧按钮可从浏览器直连拉取 GitHub 最新基线、Vectara HHEM-2.3
+                抗幻觉最新 Top 10 与 OpenRouter 公开 MaaS 单价，并通过 Zod
+                强类型校验后即时同步至选型决策工作台（内网离线时自动安全保留本地快照）。
+              </p>
+            </div>
+
+            <div className="no-print flex flex-wrap items-center gap-2">
+              {isSynced && (
+                <button
+                  id="reset-benchmarks-btn"
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={handleResetSnapshot}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  恢复内置快照
+                </button>
+              )}
+              <button
+                id="sync-benchmarks-btn"
+                type="button"
+                disabled={isSyncing}
+                onClick={handleManualSync}
+                className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`}
+                />
+                {isSyncing
+                  ? `正在更新... (${syncProgress?.percent ?? 0}%)`
+                  : "手动更新最新数据"}
+              </button>
+            </div>
+          </div>
+
+          {syncProgress && (
+            <div
+              id="benchmark-sync-progress-panel"
+              className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3.5"
+            >
+              {/* 总进度条头部 */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
+                  {syncProgress.running ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+                  ) : syncProgress.succeeded_sources > 0 ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4 text-amber-500" />
+                  )}
+                  <span>{syncProgress.current_step_title}</span>
+                </div>
+                <div className="flex items-center gap-2.5 text-xs">
+                  <span className="font-mono font-bold text-slate-900">
+                    {syncProgress.percent}%
+                  </span>
+                  <span className="font-mono text-[11px] text-slate-500">
+                    耗时 {elapsedSec}s
+                  </span>
+                  {!syncProgress.running && (
+                    <button
+                      type="button"
+                      onClick={() => setSyncProgress(null)}
+                      title="收起进度面板"
+                      className="rounded p-0.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* 进度条本体 */}
+              <div
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={syncProgress.percent}
+                className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/90"
+              >
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    syncProgress.running
+                      ? "bg-blue-600"
+                      : syncProgress.succeeded_sources > 0
+                        ? "bg-emerald-600"
+                        : "bg-amber-500"
+                  }`}
+                  style={{ width: `${syncProgress.percent}%` }}
+                />
+              </div>
+
+              {/* 5 步流水线明细 */}
+              <ol className="space-y-1.5">
+                {syncProgress.steps.map((step) => {
+                  const statusBadge = getStepStatusLabel(step.status);
+                  return (
+                    <li
+                      key={step.id}
+                      className={`flex flex-wrap items-start justify-between gap-2 rounded-md border px-2.5 py-2 text-xs transition-colors ${
+                        step.status === "running"
+                          ? "border-blue-300 bg-blue-50/70"
+                          : "border-slate-200/80 bg-white"
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-2">
+                        <div className="mt-0.5">
+                          {renderStepStatusIcon(step.status)}
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-slate-900">
+                              {step.title}
+                            </span>
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
+                              {step.source}
+                            </span>
+                          </div>
+                          <p className="text-[11px] leading-relaxed text-slate-600">
+                            {step.detail}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {step.duration_ms !== null && (
+                          <span className="font-mono text-[10px] text-slate-400">
+                            {step.duration_ms}ms
+                          </span>
+                        )}
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${statusBadge.className}`}
+                        >
+                          {statusBadge.text}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+
+              {/* 最终汇总横幅 */}
+              {!syncProgress.running && syncProgress.summary_text && (
+                <div
+                  className={`rounded-md border px-3 py-2 text-xs leading-relaxed ${
+                    syncProgress.succeeded_sources > 0
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                      : "border-amber-200 bg-amber-50 text-amber-900"
+                  }`}
+                >
+                  {syncProgress.summary_text}
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* 顶部指标概览条 */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="border-slate-200/90 bg-white">

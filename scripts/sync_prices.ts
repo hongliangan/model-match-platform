@@ -18,6 +18,8 @@ export interface OpenRouterModelItem {
  */
 const OPENROUTER_MODEL_MAP: Record<string, string[]> = {
   "deepseek-v4.1-flash-api": [
+    "deepseek/deepseek-v4.1-flash-1214",
+    "deepseek/deepseek-v4.1-flash-1017",
     "deepseek/deepseek-v4.1-flash",
     "deepseek/deepseek-chat",
   ],

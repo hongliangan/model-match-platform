@@ -2,10 +2,15 @@ import { useMemo, useState } from "react";
 import { Award, Cpu, LayoutDashboard, SlidersHorizontal } from "lucide-react";
 import {
   loadAllRegistries,
+  validateBenchmarksTop10,
   validateHardwareRegistry,
+  validateModelsRegistry,
+  type BenchmarksTop10Registry,
   type HardwareRegistry,
+  type ModelsRegistry,
   type ScenarioPreset,
 } from "@/schemas";
+import type { LiveSyncResult } from "@/lib/liveSync";
 import {
   createWorkloadFromScenario,
   evaluateMultiWorkloads,
@@ -31,6 +36,14 @@ import { Switch } from "@/components/ui/switch";
 const baseRegistries = loadAllRegistries();
 const defaultScenario = baseRegistries.scenariosPresets.scenarios[0];
 const HARDWARE_STORAGE_KEY = "model_match_custom_hardware_registry_v1";
+const SYNCED_BENCHMARKS_STORAGE_KEY = "model_match_synced_benchmarks_v1";
+
+interface SyncedBenchmarksState {
+  modelsRegistry: ModelsRegistry;
+  benchmarksTop10: BenchmarksTop10Registry;
+  syncedAtIso: string | null;
+  synced: boolean;
+}
 
 function loadInitialHardwareState(): {
   registry: HardwareRegistry;
@@ -51,11 +64,57 @@ function loadInitialHardwareState(): {
   }
 }
 
+function loadInitialSyncedBenchmarksState(): SyncedBenchmarksState {
+  if (typeof window === "undefined") {
+    return {
+      modelsRegistry: baseRegistries.modelsRegistry,
+      benchmarksTop10: baseRegistries.benchmarksTop10,
+      syncedAtIso: null,
+      synced: false,
+    };
+  }
+  try {
+    const raw = window.localStorage.getItem(SYNCED_BENCHMARKS_STORAGE_KEY);
+    if (!raw) {
+      return {
+        modelsRegistry: baseRegistries.modelsRegistry,
+        benchmarksTop10: baseRegistries.benchmarksTop10,
+        syncedAtIso: null,
+        synced: false,
+      };
+    }
+    const parsed = JSON.parse(raw) as {
+      modelsRegistry?: unknown;
+      benchmarksTop10?: unknown;
+      syncedAtIso?: unknown;
+    };
+    const validatedModels = validateModelsRegistry(parsed.modelsRegistry);
+    const validatedBenchmarks = validateBenchmarksTop10(parsed.benchmarksTop10);
+    return {
+      modelsRegistry: validatedModels,
+      benchmarksTop10: validatedBenchmarks,
+      syncedAtIso:
+        typeof parsed.syncedAtIso === "string" ? parsed.syncedAtIso : null,
+      synced: true,
+    };
+  } catch {
+    return {
+      modelsRegistry: baseRegistries.modelsRegistry,
+      benchmarksTop10: baseRegistries.benchmarksTop10,
+      syncedAtIso: null,
+      synced: false,
+    };
+  }
+}
+
 type ActiveView = "workbench" | "benchmarks" | "hardware";
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("workbench");
   const [hardwareState, setHardwareState] = useState(loadInitialHardwareState);
+  const [syncedState, setSyncedState] = useState(
+    loadInitialSyncedBenchmarksState,
+  );
   const [workloads, setWorkloads] = useState<WorkloadConfig[]>(() => [
     createWorkloadFromScenario(defaultScenario, "wl_1"),
   ]);
@@ -67,8 +126,14 @@ export default function App() {
     () => ({
       ...baseRegistries,
       hardwareRegistry: hardwareState.registry,
+      modelsRegistry: syncedState.modelsRegistry,
+      benchmarksTop10: syncedState.benchmarksTop10,
     }),
-    [hardwareState.registry],
+    [
+      hardwareState.registry,
+      syncedState.modelsRegistry,
+      syncedState.benchmarksTop10,
+    ],
   );
 
   const handleUpdateHardwareRegistry = (next: HardwareRegistry) => {
@@ -87,6 +152,42 @@ export default function App() {
     });
     try {
       window.localStorage.removeItem(HARDWARE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleApplySyncedData = (result: LiveSyncResult) => {
+    const nextState: SyncedBenchmarksState = {
+      modelsRegistry: result.modelsRegistry,
+      benchmarksTop10: result.benchmarksTop10,
+      syncedAtIso: result.syncedAtIso,
+      synced: true,
+    };
+    setSyncedState(nextState);
+    try {
+      window.localStorage.setItem(
+        SYNCED_BENCHMARKS_STORAGE_KEY,
+        JSON.stringify({
+          modelsRegistry: result.modelsRegistry,
+          benchmarksTop10: result.benchmarksTop10,
+          syncedAtIso: result.syncedAtIso,
+        }),
+      );
+    } catch {
+      // 忽略无痕/配额受限存储异常，内存态仍实时生效
+    }
+  };
+
+  const handleResetSyncedData = () => {
+    setSyncedState({
+      modelsRegistry: baseRegistries.modelsRegistry,
+      benchmarksTop10: baseRegistries.benchmarksTop10,
+      syncedAtIso: null,
+      synced: false,
+    });
+    try {
+      window.localStorage.removeItem(SYNCED_BENCHMARKS_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -202,6 +303,12 @@ export default function App() {
               >
                 <Award className="h-3.5 w-3.5" />
                 模型库与 Benchmark 榜单
+                {syncedState.synced && (
+                  <span
+                    title="已同步最新在线数据"
+                    className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                  />
+                )}
               </button>
               <button
                 id="nav-tab-hardware"
@@ -251,7 +358,13 @@ export default function App() {
       {/* 主体：按主视图渲染工作台、模型库或硬件机器与报价维护页 */}
       <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6">
         {activeView === "benchmarks" ? (
-          <ModelsAndBenchmarksPage registries={registries} />
+          <ModelsAndBenchmarksPage
+            registries={registries}
+            lastSyncedAt={syncedState.syncedAtIso}
+            isSynced={syncedState.synced}
+            onApplySyncedData={handleApplySyncedData}
+            onResetSyncedData={handleResetSyncedData}
+          />
         ) : activeView === "hardware" ? (
           <HardwareConfigPage
             hardwareRegistry={hardwareState.registry}
