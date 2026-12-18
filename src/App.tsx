@@ -1,5 +1,11 @@
 import { useMemo, useState } from "react";
-import { Award, Cpu, LayoutDashboard, SlidersHorizontal } from "lucide-react";
+import {
+  Award,
+  Calculator,
+  Cpu,
+  LayoutDashboard,
+  SlidersHorizontal,
+} from "lucide-react";
 import {
   loadAllRegistries,
   validateBenchmarksTop10,
@@ -31,6 +37,7 @@ import { ChartsSection } from "@/components/workbench/ChartsSection";
 import { WhiteBoxExplanation } from "@/components/workbench/WhiteBoxExplanation";
 import { ModelsAndBenchmarksPage } from "@/components/benchmarks/ModelsAndBenchmarksPage";
 import { HardwareConfigPage } from "@/components/hardware/HardwareConfigPage";
+import { HardwareCalculatorPage } from "@/components/calculator/HardwareCalculatorPage";
 import { Switch } from "@/components/ui/switch";
 
 const baseRegistries = loadAllRegistries();
@@ -107,7 +114,7 @@ function loadInitialSyncedBenchmarksState(): SyncedBenchmarksState {
   }
 }
 
-type ActiveView = "workbench" | "benchmarks" | "hardware";
+type ActiveView = "workbench" | "calculator" | "benchmarks" | "hardware";
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>("workbench");
@@ -292,6 +299,19 @@ export default function App() {
                 决策选型工作台
               </button>
               <button
+                id="nav-tab-calculator"
+                type="button"
+                onClick={() => setActiveView("calculator")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  activeView === "calculator"
+                    ? "bg-white text-slate-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Calculator className="h-3.5 w-3.5" />
+                算力反向测算
+              </button>
+              <button
                 id="nav-tab-benchmarks"
                 type="button"
                 onClick={() => setActiveView("benchmarks")}
@@ -355,9 +375,14 @@ export default function App() {
         </div>
       </header>
 
-      {/* 主体：按主视图渲染工作台、模型库或硬件机器与报价维护页 */}
+      {/* 主体：按主视图渲染工作台、算力反向测算器、模型库或硬件机器与报价维护页 */}
       <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6">
-        {activeView === "benchmarks" ? (
+        {activeView === "calculator" ? (
+          <HardwareCalculatorPage
+            registries={registries}
+            onOpenHardwareConfig={() => setActiveView("hardware")}
+          />
+        ) : activeView === "benchmarks" ? (
           <ModelsAndBenchmarksPage
             registries={registries}
             lastSyncedAt={syncedState.syncedAtIso}

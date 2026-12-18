@@ -11,6 +11,7 @@ import { translateBusinessWorkload } from "./workload";
 
 export * from "./ascend_compute";
 export * from "./deployment";
+export * from "./hardware_calculator";
 export * from "./pruning";
 export * from "./scoring";
 export * from "./types";
