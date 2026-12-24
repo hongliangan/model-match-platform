@@ -65,7 +65,33 @@ function loadInitialHardwareState(): {
       return { registry: baseRegistries.hardwareRegistry, customized: false };
     }
     const validated = validateHardwareRegistry(JSON.parse(raw));
-    return { registry: validated, customized: true };
+    const baseById = new Map(
+      baseRegistries.hardwareRegistry.skus.map((s) => [s.chip_id, s]),
+    );
+    const savedIds = new Set(validated.skus.map((s) => s.chip_id));
+    // 保留用户自定义价格，同时自动补齐新字段与新增内置 NVIDIA SKU
+    const migratedSkus = validated.skus.map((sku) => {
+      const base = baseById.get(sku.chip_id);
+      if (!base) return sku;
+      return {
+        ...sku,
+        vendor: base.vendor,
+        int8_tops: sku.int8_tops ?? base.int8_tops,
+        fp4_tflops: sku.fp4_tflops ?? base.fp4_tflops,
+      };
+    });
+    for (const baseSku of baseRegistries.hardwareRegistry.skus) {
+      if (!savedIds.has(baseSku.chip_id)) {
+        migratedSkus.push(baseSku);
+      }
+    }
+    return {
+      registry: validateHardwareRegistry({
+        ...validated,
+        skus: migratedSkus,
+      }),
+      customized: true,
+    };
   } catch {
     return { registry: baseRegistries.hardwareRegistry, customized: false };
   }

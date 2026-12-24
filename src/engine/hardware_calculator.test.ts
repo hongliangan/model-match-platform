@@ -215,4 +215,59 @@ describe("hardware_calculator (reverse minimum hardware sizing)", () => {
     );
     expect(extremeRes.sku_options.every((o) => o.min_cards >= 8)).toBe(true);
   });
+
+  it("uses exact dense FP4/MXFP4/INT8 TFLOPS for Ascend 950DT and NVIDIA H20/H200/B200/B300/GB300 NVL72", () => {
+    const inputFp4: ReverseSizingInput = {
+      model_name: "DeepSeek-V4.1 Flash (FP4)",
+      source_model_id: "deepseek-v4.1-flash",
+      architecture: "moe",
+      total_params_b: 685,
+      active_params_b: 37,
+      quantization: "INT4",
+      avg_input_tokens: 4096,
+      avg_output_tokens: 1024,
+      context_length_k: 32,
+      concurrency: 64,
+      target_ttft_ms: 1000,
+      target_tpot_ms: 25,
+      enable_pd_1to1: true,
+      form_factor: "superpod_liquid",
+      kv_cache_quant: "FP8",
+      enable_dist_kv_cache: true,
+      prefix_cache_hit_rate: 0.5,
+      vram_utilization_cap: 0.85,
+    };
+
+    const resFp4 = calculateMinimumHardwareRequirements(
+      inputFp4,
+      registries.hardwareRegistry,
+    );
+
+    // 950PR+950DT 异构 1:1 在 INT4/MXFP4 下应使用 2000 TFLOPS（不再误退回 1000T FP8）
+    const ascend950Pair = resFp4.sku_options.find((o) => o.is_heterogeneous_950);
+    expect(ascend950Pair).toBeDefined();
+    expect(ascend950Pair!.effective_quantization).toBe("INT4");
+    expect(ascend950Pair!.single_card_tflops).toBe(2000);
+
+    // NVIDIA 5 款商用 GPU 均应产出结果且算力与整柜/整机步长精确
+    const h20 = resFp4.sku_options.find((o) => o.chip_id === "nvidia_h20_96g");
+    const h200 = resFp4.sku_options.find((o) => o.chip_id === "nvidia_h200_141g");
+    const b200 = resFp4.sku_options.find((o) => o.chip_id === "nvidia_b200_192g");
+    const b300 = resFp4.sku_options.find((o) => o.chip_id === "nvidia_b300_288g");
+    const gb300 = resFp4.sku_options.find(
+      (o) => o.chip_id === "nvidia_gb300_nvl72",
+    );
+
+    expect(h20?.single_card_tflops).toBe(296); // H20 无 FP4 回退 FP8 296T
+    expect(h200?.single_card_tflops).toBe(1979); // H200 无 FP4 回退 FP8 1979T
+    expect(b200?.single_card_tflops).toBe(9000); // B200 Dense NVFP4 9000T
+    expect(b300?.single_card_tflops).toBe(13500); // B300 Dense NVFP4 13500T
+    expect(gb300?.single_card_tflops).toBe(15000); // GB300 NVL72 Dense NVFP4 15000T
+    expect(gb300?.cards_per_node).toBe(72);
+    expect(gb300?.min_nodes).toBe(1);
+    expect(gb300?.min_cards).toBe(72);
+    expect(gb300?.prefill_cards).toBe(36);
+    expect(gb300?.decode_cards).toBe(36);
+    expect(gb300?.pd_layout_label).toContain("36P + 36D");
+  });
 });

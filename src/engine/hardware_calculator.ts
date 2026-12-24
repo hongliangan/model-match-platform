@@ -2,6 +2,7 @@ import type {
   FormFactor,
   HardwareRegistry,
   HardwareSku,
+  HardwareVendor,
   ModelEntry,
 } from "@/schemas";
 
@@ -73,16 +74,19 @@ export interface MinimumHardwareSpec {
 
 export interface SkuMinimumOption {
   option_id: string;
+  vendor: HardwareVendor;
   display_name: string;
   chip_id: string;
   partner_chip_id: string | null;
   is_heterogeneous_950: boolean;
+  cards_per_node: number;
+  single_card_tflops: number;
   effective_quantization: CalculatorQuantization;
   quant_note: string | null;
   effective_form_factor: FormFactor;
   form_factor_label: string;
   form_factor_note: string | null;
-  // 最小可采购整机规模（严格按整机 nodes × cards_per_node，默认 8 卡起步）
+  // 最小可采购整机规模（严格按整机 nodes × cards_per_node，默认 8 卡/整柜起步）
   min_nodes: number;
   min_cards: number;
   prefill_cards: number;
@@ -313,9 +317,11 @@ function resolveSkuQuantization(
   const supportsFp8 =
     sku.supported_quantizations.includes("FP8") ||
     sku.supported_quantizations.includes("HiF8");
+  const supportsInt8 = sku.supported_quantizations.includes("INT8");
   const supportsInt4 =
     sku.supported_quantizations.includes("INT4") ||
-    sku.supported_quantizations.includes("FP4");
+    sku.supported_quantizations.includes("FP4") ||
+    sku.supported_quantizations.includes("MXFP4");
 
   if (requested === "FP8" && !supportsFp8) {
     return {
@@ -323,10 +329,16 @@ function resolveSkuQuantization(
       note: `${sku.display_name} 不原生支持 FP8，自动采用等效 W8A8 INT8 量化`,
     };
   }
+  if (requested === "INT8" && !supportsInt8 && supportsFp8) {
+    return {
+      effective: "FP8",
+      note: `${sku.display_name} 已精简高速 INT8 单元，自动采用原生 FP8（等效显存）`,
+    };
+  }
   if (requested === "INT4" && !supportsInt4) {
     return {
       effective: supportsFp8 ? "FP8" : "INT8",
-      note: `${sku.display_name} 不支持 INT4，自动回退为 ${supportsFp8 ? "FP8" : "INT8"}`,
+      note: `${sku.display_name} 不原生支持 FP4/INT4，自动回退为 ${supportsFp8 ? "FP8" : "INT8"}`,
     };
   }
   return { effective: requested, note: null };
@@ -345,12 +357,19 @@ function resolveSkuFormFactor(
   ) {
     return {
       effective: "superpod_liquid",
-      note: `${sku.display_name} 无风冷超节点形态，改用液冷超节点`,
+      note: `${sku.display_name} 无风冷超节点形态，自动改用液冷超节点`,
     };
   }
+  if (sku.supported_form_factors.includes("standard_8card")) {
+    return {
+      effective: "standard_8card",
+      note: `${sku.display_name} 仅支持普通 8 卡服务器形态，已自动回退`,
+    };
+  }
+  const fallbackForm = sku.supported_form_factors[0] ?? "superpod_liquid";
   return {
-    effective: "standard_8card",
-    note: `${sku.display_name} 仅支持普通 8 卡服务器形态，已自动回退`,
+    effective: fallbackForm,
+    note: `${sku.display_name} 为液冷整机柜超节点（${sku.cards_per_node} 卡/柜），已自动切换`,
   };
 }
 
@@ -358,12 +377,20 @@ function getSkuCardTflops(
   sku: HardwareSku,
   quant: CalculatorQuantization,
 ): number {
-  if (quant === "FP16") return sku.fp16_tflops;
-  if (sku.fp8_tflops !== null) {
-    return quant === "INT4" ? sku.fp8_tflops * 1.45 : sku.fp8_tflops;
+  if (quant === "FP16") {
+    return sku.fp16_tflops;
   }
-  // 910B/910C INT8 稠密算力约为 FP16 的 1.85 倍
-  return quant === "INT8" ? sku.fp16_tflops * 1.85 : sku.fp16_tflops;
+  if (quant === "FP8") {
+    return sku.fp8_tflops ?? sku.fp16_tflops;
+  }
+  if (quant === "INT8") {
+    return sku.int8_tops ?? sku.fp8_tflops ?? sku.fp16_tflops * 2;
+  }
+  // INT4 / FP4 / MXFP4（均采用稠密 Dense 标称值）
+  return (
+    sku.fp4_tflops ??
+    (sku.fp8_tflops !== null ? sku.fp8_tflops * 2 : sku.fp16_tflops * 4)
+  );
 }
 
 function evaluateSingleSkuOption(
@@ -385,14 +412,17 @@ function evaluateSingleSkuOption(
     decodeSku,
   );
 
+  const firstSupportedForm =
+    decodeSku.supported_form_factors[0] ?? "standard_8card";
+
   const commEff =
     decodeSku.comm_efficiency_factor[effForm] ??
-    decodeSku.comm_efficiency_factor.standard_8card ??
+    decodeSku.comm_efficiency_factor[firstSupportedForm] ??
     0.7;
 
   const pdGain = input.enable_pd_1to1
     ? (decodeSku.pd_1to1_gain_factor[effForm] ??
-      decodeSku.pd_1to1_gain_factor.standard_8card ??
+      decodeSku.pd_1to1_gain_factor[firstSupportedForm] ??
       1.15)
     : 1.0;
 
@@ -642,13 +672,17 @@ function evaluateSingleSkuOption(
         minCards * decodeSku.monthly_amortized_ops_cny * formOverhead,
       );
 
+  const unitLabel = nodeSize >= 32 ? "整柜" : "台";
+  const intraInterconnect =
+    decodeSku.vendor === "nvidia" ? "NVLink 域内" : "机内 HCCS";
+
   const pdLayoutLabel = !input.enable_pd_1to1
-    ? `整机混部（${minNodes} 台 × ${nodeSize} 卡）`
+    ? `${nodeSize >= 32 ? "整机柜混部" : "整机混部"}（${minNodes} ${unitLabel} × ${nodeSize} 卡）`
     : isHeterogeneous950
       ? `异构 1:1 PD（${prefillCards}P 950PR + ${decodeCards}D 950DT）`
       : minNodes === 1
-        ? `单机内 1:1 PD（${prefillCards}P + ${decodeCards}D，机内 HCCS）`
-        : `跨机 1:1 PD（${prefillCards}P + ${decodeCards}D）`;
+        ? `单${unitLabel}内 1:1 PD（${prefillCards}P + ${decodeCards}D，${intraInterconnect}）`
+        : `跨${unitLabel} 1:1 PD（${prefillCards}P + ${decodeCards}D）`;
 
   const pdSmallTrafficWarning =
     input.enable_pd_1to1 &&
@@ -661,12 +695,15 @@ function evaluateSingleSkuOption(
     option_id: isHeterogeneous950
       ? "950pr_950dt_hetero_1to1"
       : decodeSku.chip_id,
+    vendor: decodeSku.vendor ?? "ascend",
     display_name: isHeterogeneous950
       ? "Ascend 950PR + 950DT（异构 1:1 黄金配比）"
       : decodeSku.display_name,
     chip_id: decodeSku.chip_id,
     partner_chip_id: isHeterogeneous950 ? prefillSku.chip_id : null,
     is_heterogeneous_950: isHeterogeneous950,
+    cards_per_node: nodeSize,
+    single_card_tflops: Math.round(getSkuCardTflops(decodeSku, effQuant)),
     effective_quantization: effQuant,
     quant_note: quantNote,
     effective_form_factor: effForm,

@@ -164,9 +164,17 @@ function selectFormFactor(
       };
     }
 
+    if (supported.includes("standard_8card")) {
+      return {
+        formFactor: "standard_8card",
+        fallbackNote: `${sku.display_name} 仅支持普通 8 卡服务器形态，已自动回退。`,
+      };
+    }
+
+    const fallbackForm = supported[0] ?? "superpod_liquid";
     return {
-      formFactor: "standard_8card",
-      fallbackNote: `${sku.display_name} 仅支持普通 8 卡服务器形态，已自动回退。`,
+      formFactor: fallbackForm,
+      fallbackNote: `${sku.display_name} 仅支持${FORM_FACTOR_LABELS[fallbackForm]}，已自动切换。`,
     };
   }
 
@@ -183,10 +191,12 @@ function selectFormFactor(
       if (supported.includes("superpod_air")) {
         return { formFactor: "superpod_air", fallbackNote: null };
       }
-      return {
-        formFactor: "standard_8card",
-        fallbackNote: `${sku.display_name} 不支持风冷超节点，在无液冷约束下采用普通 8 卡形态。`,
-      };
+      if (supported.includes("standard_8card")) {
+        return {
+          formFactor: "standard_8card",
+          fallbackNote: `${sku.display_name} 不支持风冷超节点，在无液冷约束下采用普通 8 卡形态。`,
+        };
+      }
     }
 
     if (supported.includes("superpod_liquid")) {
@@ -197,7 +207,14 @@ function selectFormFactor(
     }
   }
 
-  return { formFactor: "standard_8card", fallbackNote: null };
+  if (supported.includes("standard_8card")) {
+    return { formFactor: "standard_8card", fallbackNote: null };
+  }
+  const defaultSupported = supported[0] ?? "superpod_liquid";
+  return {
+    formFactor: defaultSupported,
+    fallbackNote: `${sku.display_name} 为液冷整机柜形态，已自动匹配${FORM_FACTOR_LABELS[defaultSupported]}。`,
+  };
 }
 
 /**
@@ -262,9 +279,10 @@ function estimateAscendComputeSingle(
     traffic,
   );
 
+  const firstSupportedForm = primarySku.supported_form_factors[0] ?? "standard_8card";
   const commEfficiencyFactor =
     primarySku.comm_efficiency_factor[formFactor] ??
-    primarySku.comm_efficiency_factor.standard_8card ??
+    primarySku.comm_efficiency_factor[firstSupportedForm] ??
     0.7;
 
   // 3. 分布式 KV Cache 性能与 TTFT 增益
@@ -302,7 +320,7 @@ function estimateAscendComputeSingle(
 
   const pdGainFactor = pdEnabled
     ? (primarySku.pd_1to1_gain_factor[formFactor] ??
-      primarySku.pd_1to1_gain_factor.standard_8card ??
+      primarySku.pd_1to1_gain_factor[firstSupportedForm] ??
       1.15)
     : 1.0;
 
@@ -556,7 +574,9 @@ export function estimateAscendCompute(
   const candidateChips: string[] =
     workload.ascend.preferred_chip !== "auto"
       ? [workload.ascend.preferred_chip]
-      : registry.skus.map((s) => s.chip_id);
+      : registry.skus
+          .filter((s) => (s.vendor ?? "ascend") === "ascend")
+          .map((s) => s.chip_id);
 
   const pdOptions: boolean[] = workload.ascend.enable_pd_1to1
     ? [true, false]

@@ -61,6 +61,9 @@ export function HardwareConfigPage({
   const [expandedSkuIds, setExpandedSkuIds] = useState<Record<string, boolean>>(
     {},
   );
+  const [vendorFilter, setVendorFilter] = useState<"all" | "ascend" | "nvidia">(
+    "all",
+  );
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -68,6 +71,16 @@ export function HardwareConfigPage({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const builtInIds = new Set<string>(ASCEND_SKU_IDS);
+  const filteredSkus = hardwareRegistry.skus.filter((sku) => {
+    if (vendorFilter === "all") return true;
+    return (sku.vendor ?? "ascend") === vendorFilter;
+  });
+  const ascendSkuCount = hardwareRegistry.skus.filter(
+    (s) => (s.vendor ?? "ascend") === "ascend",
+  ).length;
+  const nvidiaSkuCount = hardwareRegistry.skus.filter(
+    (s) => s.vendor === "nvidia",
+  ).length;
 
   const applyUpdatedSkus = (nextSkus: HardwareSku[], successNote?: string) => {
     try {
@@ -127,14 +140,17 @@ export function HardwareConfigPage({
     const defaultUnitPrice = 100000;
     const newSku: HardwareSku = {
       chip_id: newId,
+      vendor: "other",
       chip_family: "910b",
       display_name: `自定义算力整机 #${customIndex}（64GB HBM）`,
       vram_gb: 64,
       memory_type: "HBM",
       cards_per_node: 8,
       mem_bandwidth_tbps: 1.6,
-      fp8_tflops: null,
       fp16_tflops: 320,
+      fp8_tflops: null,
+      int8_tops: 640,
+      fp4_tflops: null,
       supported_quantizations: ["FP16", "BF16", "INT8"],
       supported_form_factors: ["standard_8card"],
       interconnect_type: "HCCS_RoCE",
@@ -394,10 +410,44 @@ export function HardwareConfigPage({
         </CardContent>
       </Card>
 
+      {/* 厂商筛选栏 */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              {
+                id: "all",
+                label: `全部机型 (${hardwareRegistry.skus.length})`,
+              },
+              { id: "ascend", label: `华为昇腾 Ascend (${ascendSkuCount})` },
+              { id: "nvidia", label: `NVIDIA GPU (${nvidiaSkuCount})` },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setVendorFilter(tab.id)}
+              className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                vendorFilter === tab.id
+                  ? "border-blue-600 bg-blue-600 text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <span className="text-[11px] text-slate-500">
+          全机型算力统一采用稠密（Dense，无 2:4 稀疏翻倍）口径
+        </span>
+      </div>
+
       {/* 各硬件机型可编辑卡片列表 */}
       <div className="grid grid-cols-1 gap-4">
-        {hardwareRegistry.skus.map((sku) => {
+        {filteredSkus.map((sku) => {
           const isBuiltIn = builtInIds.has(sku.chip_id);
+          const isNvidia = sku.vendor === "nvidia";
+          const unitLabel = sku.cards_per_node >= 32 ? "整柜" : "台";
           const nodePriceCny = sku.unit_price_est_cny * sku.cards_per_node;
           const nodeMonthlyTcoCny =
             sku.monthly_amortized_ops_cny * sku.cards_per_node;
@@ -435,8 +485,15 @@ export function HardwareConfigPage({
                         className="gap-1 border-emerald-200 bg-emerald-50 text-emerald-800"
                       >
                         <Lock className="h-3 w-3" />
-                        内置商用 SKU（显存 {sku.vram_gb}GB {sku.memory_type}{" "}
+                        昇腾内置 SKU（显存 {sku.vram_gb}GB {sku.memory_type}{" "}
                         锁定）
+                      </Badge>
+                    ) : isNvidia ? (
+                      <Badge
+                        variant="outline"
+                        className="border-lime-300 bg-lime-50 text-lime-900"
+                      >
+                        NVIDIA GPU · {sku.vram_gb}GB {sku.memory_type}
                       </Badge>
                     ) : (
                       <Badge
@@ -457,9 +514,12 @@ export function HardwareConfigPage({
 
                   <div className="flex items-center gap-2">
                     <div className="text-right text-xs">
-                      <span className="text-slate-500">整机采购参考：</span>
+                      <span className="text-slate-500">
+                        整{unitLabel === "整柜" ? "柜" : "机"}采购参考：
+                      </span>
                       <span className="font-mono font-bold text-blue-700">
-                        {fmtCny(nodePriceCny)}（{fmtWan(nodePriceCny)}/台）
+                        {fmtCny(nodePriceCny)}（{fmtWan(nodePriceCny)}/
+                        {unitLabel}）
                       </span>
                     </div>
                     <Button
@@ -475,7 +535,7 @@ export function HardwareConfigPage({
                       className="h-7 gap-1 px-2 text-xs text-slate-600"
                     >
                       <Sliders className="h-3.5 w-3.5" />
-                      {isExpanded ? "收起进阶参数" : "通信/PD/KV 系数"}
+                      {isExpanded ? "收起进阶参数" : "算力 / 带宽 / PD 系数"}
                     </Button>
                     {!isBuiltIn && (
                       <Button
@@ -490,6 +550,26 @@ export function HardwareConfigPage({
                     )}
                   </div>
                 </div>
+
+                {/* 稠密算力速览条 */}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-600">
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5">
+                    FP16: {sku.fp16_tflops}T
+                  </span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5">
+                    FP8: {sku.fp8_tflops !== null ? `${sku.fp8_tflops}T` : "—"}
+                  </span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5">
+                    INT8: {sku.int8_tops !== null ? `${sku.int8_tops}T` : "—"}
+                  </span>
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5">
+                    FP4/MXFP4:{" "}
+                    {sku.fp4_tflops !== null ? `${sku.fp4_tflops}T` : "—"}
+                  </span>
+                  <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-800">
+                    带宽: {sku.mem_bandwidth_tbps} TB/s
+                  </span>
+                </div>
               </CardHeader>
 
               <CardContent className="space-y-3 pt-4">
@@ -498,13 +578,13 @@ export function HardwareConfigPage({
                   {/* 单台整机采购总价（万元/台） */}
                   <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-blue-900">
-                      单台整机采购价（万元/台）
+                      单{unitLabel}采购价（万元/{unitLabel}）
                     </label>
                     <input
                       id={`hw-node-price-wan-${sku.chip_id}`}
                       type="number"
                       min={10}
-                      max={5000}
+                      max={10000}
                       step={1}
                       value={Number((nodePriceCny / 10000).toFixed(2))}
                       onChange={(e) => {
@@ -528,7 +608,8 @@ export function HardwareConfigPage({
                       className="w-full rounded-md border border-blue-200 bg-blue-50/40 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-950 focus:border-blue-500 focus:bg-white focus:outline-none"
                     />
                     <span className="block text-[10px] text-slate-500">
-                      = {fmtCny(nodePriceCny)} / {sku.cards_per_node}卡整机
+                      = {fmtCny(nodePriceCny)} / {sku.cards_per_node}卡
+                      {unitLabel}
                     </span>
                   </div>
 
@@ -562,7 +643,7 @@ export function HardwareConfigPage({
                       className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
                     />
                     <span className="block text-[10px] text-slate-500">
-                      与整机采购价双向联动
+                      与整{unitLabel === "整柜" ? "柜" : "机"}采购价双向联动
                     </span>
                   </div>
 
@@ -589,20 +670,20 @@ export function HardwareConfigPage({
                       className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
                     />
                     <span className="block text-[10px] text-slate-500">
-                      整机月均 {fmtCny(nodeMonthlyTcoCny)}/台·月
+                      单{unitLabel}月均 {fmtCny(nodeMonthlyTcoCny)}/{unitLabel}·月
                     </span>
                   </div>
 
                   {/* 整机每节点卡数（最小起步卡数） */}
                   <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-slate-700">
-                      整机卡数（起步卡数）
+                      单{unitLabel}卡数（起步卡数）
                     </label>
                     <input
                       id={`hw-cards-per-node-${sku.chip_id}`}
                       type="number"
                       min={8}
-                      max={64}
+                      max={128}
                       step={8}
                       value={sku.cards_per_node}
                       onChange={(e) => {
@@ -618,7 +699,8 @@ export function HardwareConfigPage({
                       className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
                     />
                     <span className="block text-[10px] text-slate-500">
-                      单机总显存 {sku.vram_gb * sku.cards_per_node} GB
+                      单{unitLabel}总显存{" "}
+                      {(sku.vram_gb * sku.cards_per_node).toLocaleString()} GB
                     </span>
                   </div>
 
@@ -648,7 +730,7 @@ export function HardwareConfigPage({
                     </span>
                   </div>
 
-                  {/* 显存/功耗（自定义机型可改显存与介质） */}
+                  {/* 显存/功耗（昇腾 5 锁定 SKU 仅改功耗，NVIDIA 与自定义可改显存与介质） */}
                   <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-slate-700">
                       {isBuiltIn ? "单卡功耗 TDP（W）" : "单卡显存（GB）/ 介质"}
@@ -658,7 +740,7 @@ export function HardwareConfigPage({
                         <input
                           type="number"
                           min={100}
-                          max={1500}
+                          max={2000}
                           step={10}
                           value={sku.tdp_w}
                           onChange={(e) => {
@@ -672,7 +754,8 @@ export function HardwareConfigPage({
                           className="w-full rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-900 focus:border-blue-500 focus:bg-white focus:outline-none"
                         />
                         <span className="block text-[10px] text-slate-500">
-                          整机约 {((sku.tdp_w * sku.cards_per_node) / 1000).toFixed(1)}{" "}
+                          单{unitLabel}约{" "}
+                          {((sku.tdp_w * sku.cards_per_node) / 1000).toFixed(1)}{" "}
                           kW
                         </span>
                       </>
@@ -712,33 +795,157 @@ export function HardwareConfigPage({
                   </div>
                 </div>
 
-                {/* 可展开：通信效率 / 1:1 PD 增益 / 分布式 KV 上限 / 机型备注 */}
+                {/* 可展开：各精度稠密算力 / 带宽 / 通信效率 / 1:1 PD 增益 / 分布式 KV 上限 / 机型备注 */}
                 {isExpanded && (
                   <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                     <div className="space-y-1">
                       <label className="text-[11px] font-medium text-slate-600">
-                        普通 8 卡通信效率系数
+                        单卡 FP16 稠密算力（TFLOPS）
                       </label>
                       <input
                         type="number"
-                        min={0.3}
-                        max={1.0}
-                        step={0.01}
-                        value={sku.comm_efficiency_factor.standard_8card ?? 0.7}
+                        min={10}
+                        max={20000}
+                        step={10}
+                        value={sku.fp16_tflops}
                         onChange={(e) => {
                           const val = Number(e.target.value);
-                          if (!Number.isFinite(val) || val <= 0 || val > 1) return;
+                          if (!Number.isFinite(val) || val <= 0) return;
                           updateSku(sku.chip_id, (s) => ({
                             ...s,
-                            comm_efficiency_factor: {
-                              ...s.comm_efficiency_factor,
-                              standard_8card: val,
-                            },
+                            fp16_tflops: val,
                           }));
                         }}
                         className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
                       />
                     </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-slate-600">
+                        单卡 FP8 稠密算力（留空=不支持）
+                      </label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={50000}
+                        step={50}
+                        placeholder="不支持"
+                        value={sku.fp8_tflops ?? ""}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          const val = raw === "" ? null : Number(raw);
+                          if (val !== null && (!Number.isFinite(val) || val <= 0)) {
+                            return;
+                          }
+                          updateSku(sku.chip_id, (s) => ({
+                            ...s,
+                            fp8_tflops: val,
+                          }));
+                        }}
+                        className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-slate-600">
+                        单卡 INT8 稠密算力（TOPS）
+                      </label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={50000}
+                        step={20}
+                        placeholder="未填"
+                        value={sku.int8_tops ?? ""}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          const val = raw === "" ? null : Number(raw);
+                          if (val !== null && (!Number.isFinite(val) || val <= 0)) {
+                            return;
+                          }
+                          updateSku(sku.chip_id, (s) => ({
+                            ...s,
+                            int8_tops: val,
+                          }));
+                        }}
+                        className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-slate-600">
+                        单卡 FP4/MXFP4 稠密算力（TFLOPS）
+                      </label>
+                      <input
+                        type="number"
+                        min={10}
+                        max={50000}
+                        step={100}
+                        placeholder="不支持"
+                        value={sku.fp4_tflops ?? ""}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          const val = raw === "" ? null : Number(raw);
+                          if (val !== null && (!Number.isFinite(val) || val <= 0)) {
+                            return;
+                          }
+                          updateSku(sku.chip_id, (s) => ({
+                            ...s,
+                            fp4_tflops: val,
+                          }));
+                        }}
+                        className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-slate-600">
+                        单卡显存带宽（TB/s）
+                      </label>
+                      <input
+                        type="number"
+                        min={0.2}
+                        max={20}
+                        step={0.1}
+                        value={sku.mem_bandwidth_tbps}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (!Number.isFinite(val) || val <= 0) return;
+                          updateSku(sku.chip_id, (s) => ({
+                            ...s,
+                            mem_bandwidth_tbps: val,
+                          }));
+                        }}
+                        className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
+                      />
+                    </div>
+
+                    {sku.comm_efficiency_factor.standard_8card !== null && (
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-medium text-slate-600">
+                          普通 8 卡通信效率系数
+                        </label>
+                        <input
+                          type="number"
+                          min={0.3}
+                          max={1.0}
+                          step={0.01}
+                          value={sku.comm_efficiency_factor.standard_8card}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (!Number.isFinite(val) || val <= 0 || val > 1) return;
+                            updateSku(sku.chip_id, (s) => ({
+                              ...s,
+                              comm_efficiency_factor: {
+                                ...s.comm_efficiency_factor,
+                                standard_8card: val,
+                              },
+                            }));
+                          }}
+                          className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
+                        />
+                      </div>
+                    )}
 
                     {sku.comm_efficiency_factor.superpod_liquid !== null && (
                       <div className="space-y-1">
@@ -776,25 +983,27 @@ export function HardwareConfigPage({
                         1:1 PD 分离增益（普通 / 超节点）
                       </label>
                       <div className="flex gap-1.5">
-                        <input
-                          type="number"
-                          min={1.0}
-                          max={2.0}
-                          step={0.01}
-                          value={sku.pd_1to1_gain_factor.standard_8card ?? 1.15}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            if (!Number.isFinite(val) || val < 1) return;
-                            updateSku(sku.chip_id, (s) => ({
-                              ...s,
-                              pd_1to1_gain_factor: {
-                                ...s.pd_1to1_gain_factor,
-                                standard_8card: val,
-                              },
-                            }));
-                          }}
-                          className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
-                        />
+                        {sku.pd_1to1_gain_factor.standard_8card !== null && (
+                          <input
+                            type="number"
+                            min={1.0}
+                            max={2.0}
+                            step={0.01}
+                            value={sku.pd_1to1_gain_factor.standard_8card}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              if (!Number.isFinite(val) || val < 1) return;
+                              updateSku(sku.chip_id, (s) => ({
+                                ...s,
+                                pd_1to1_gain_factor: {
+                                  ...s.pd_1to1_gain_factor,
+                                  standard_8card: val,
+                                },
+                              }));
+                            }}
+                            className="w-full rounded border border-slate-200 bg-white px-2 py-1 font-mono text-xs"
+                          />
+                        )}
                         {sku.pd_1to1_gain_factor.superpod_liquid !== null && (
                           <input
                             type="number"

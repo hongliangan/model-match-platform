@@ -18,7 +18,7 @@ describe("M1 数据契约与 Zod 校验器", () => {
   it("四份注册表全量通过 Zod 强类型校验", () => {
     const registries = loadAllRegistries();
     expect(registries.modelsRegistry.models).toHaveLength(26);
-    expect(registries.hardwareRegistry.skus).toHaveLength(5);
+    expect(registries.hardwareRegistry.skus).toHaveLength(10);
     expect(registries.scenariosPresets.scenarios).toHaveLength(7);
     expect(registries.benchmarksTop10.leaderboards).toHaveLength(10);
   });
@@ -117,15 +117,16 @@ describe("M1 数据契约与 Zod 校验器", () => {
     });
   });
 
-  describe("hardware_registry.json（5 个昇腾商用 SKU 铁律锁定）", () => {
-    it("严格锁定 5 个商用 SKU 显存、介质及 1:1 PD 分离配比", () => {
+  describe("hardware_registry.json（5 个昇腾锁定 SKU + 5 款 NVIDIA 商用 GPU）", () => {
+    it("严格锁定 5 个昇腾商用 SKU 显存、介质及 1:1 PD 分离配比，并包含 H20/H200/B200/B300/GB300 NVL72", () => {
       const hw = loadHardwareRegistry();
       expect(hw.pd_disaggregation_ratio).toBe("1:1");
-      expect(hw.skus.map((s) => s.chip_id)).toEqual([...ASCEND_SKU_IDS]);
+      const skuIds = hw.skus.map((s) => s.chip_id);
 
-      for (const sku of hw.skus) {
-        const locked =
-          LOCKED_ASCEND_SKU_SPECS[sku.chip_id as keyof typeof LOCKED_ASCEND_SKU_SPECS];
+      for (const ascendId of ASCEND_SKU_IDS) {
+        expect(skuIds).toContain(ascendId);
+        const sku = hw.skus.find((s) => s.chip_id === ascendId)!;
+        const locked = LOCKED_ASCEND_SKU_SPECS[ascendId];
         expect(sku.vram_gb).toBe(locked.vram_gb);
         expect(sku.memory_type).toBe(locked.memory_type);
       }
@@ -134,6 +135,25 @@ describe("M1 数据契约与 Zod 校验器", () => {
       const dt = hw.skus.find((s) => s.chip_id === "950dt_96g_hbm");
       expect(pr?.pd_partner_chip_id).toBe("950dt_96g_hbm");
       expect(dt?.pd_partner_chip_id).toBe("950pr_84g_ddr5");
+      expect(pr?.fp8_tflops).toBe(1000);
+      expect(pr?.int8_tops).toBe(1000);
+      expect(pr?.fp4_tflops).toBe(2000);
+      expect(dt?.fp8_tflops).toBe(1000);
+      expect(dt?.int8_tops).toBe(1000);
+      expect(dt?.fp4_tflops).toBe(2000);
+
+      for (const nvId of [
+        "nvidia_h20_96g",
+        "nvidia_h200_141g",
+        "nvidia_b200_192g",
+        "nvidia_b300_288g",
+        "nvidia_gb300_nvl72",
+      ]) {
+        expect(skuIds).toContain(nvId);
+      }
+      const gb300 = hw.skus.find((s) => s.chip_id === "nvidia_gb300_nvl72");
+      expect(gb300?.cards_per_node).toBe(72);
+      expect(gb300?.fp4_tflops).toBe(15000);
     });
 
     it("篡改任一锁定 SKU 显存、介质或 PD 配比时 Zod 校验必须报错", () => {

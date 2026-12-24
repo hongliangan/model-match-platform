@@ -44,7 +44,20 @@ export const LOCKED_ASCEND_SKU_SPECS: Record<
   "950dt_96g_hbm": { vram_gb: 96, memory_type: "HBM" },
 };
 
-export const AscendChipFamilySchema = z.enum(["910b", "910c", "950pr", "950dt"]);
+export const HardwareVendorSchema = z.enum(["ascend", "nvidia", "other"]);
+export type HardwareVendor = z.infer<typeof HardwareVendorSchema>;
+
+export const AscendChipFamilySchema = z.enum([
+  "910b",
+  "910c",
+  "950pr",
+  "950dt",
+  "nvidia_h20",
+  "nvidia_h200",
+  "nvidia_b200",
+  "nvidia_b300",
+  "nvidia_gb300",
+]);
 export type AscendChipFamily = z.infer<typeof AscendChipFamilySchema>;
 
 export const FormFactorSchema = z.enum([
@@ -57,7 +70,12 @@ export type FormFactor = z.infer<typeof FormFactorSchema>;
 export const MemoryTypeSchema = z.enum(["HBM", "DDR5"]);
 export type MemoryType = z.infer<typeof MemoryTypeSchema>;
 
-export const InterconnectTypeSchema = z.enum(["HCCS_RoCE", "UB_LingQu"]);
+export const InterconnectTypeSchema = z.enum([
+  "HCCS_RoCE",
+  "UB_LingQu",
+  "NVLink_IB",
+  "NVLink_NVSwitch",
+]);
 export type InterconnectType = z.infer<typeof InterconnectTypeSchema>;
 
 export const QuantizationSchema = z.enum([

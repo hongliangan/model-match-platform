@@ -160,11 +160,28 @@ export function HardwareCalculatorPage({
   );
 
   const [copied, setCopied] = useState(false);
+  const [vendorFilter, setVendorFilter] = useState<"all" | "ascend" | "nvidia">(
+    "all",
+  );
 
   const result = useMemo(
     () =>
       calculateMinimumHardwareRequirements(input, registries.hardwareRegistry),
     [input, registries.hardwareRegistry],
+  );
+
+  const visibleSkuOptions = useMemo(() => {
+    if (vendorFilter === "all") return result.sku_options;
+    return result.sku_options.filter((opt) => opt.vendor === vendorFilter);
+  }, [result.sku_options, vendorFilter]);
+
+  const ascendCount = useMemo(
+    () => result.sku_options.filter((o) => o.vendor === "ascend").length,
+    [result.sku_options],
+  );
+  const nvidiaCount = useMemo(
+    () => result.sku_options.filter((o) => o.vendor === "nvidia").length,
+    [result.sku_options],
   );
 
   const { min_hardware_spec: spec, normalized_input: norm } = result;
@@ -1192,17 +1209,43 @@ export function HardwareCalculatorPage({
             </CardContent>
           </Card>
 
-          {/* 卡片 2：昇腾各商用 SKU 最小可采购整机落地配置表 */}
+          {/* 卡片 2：主流商用算力 SKU 最小整机/整柜落地对照（昇腾 + NVIDIA） */}
           <Card className="border-slate-200/90 bg-white">
-            <CardHeader className="border-b border-slate-100 pb-3">
+            <CardHeader className="space-y-2.5 border-b border-slate-100 pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-950">
                   <Cpu className="h-4 w-4 text-emerald-600" />
-                  昇腾商用 SKU 最小整机落地配置对照（整机 8 卡起步）
+                  主流商用算力 SKU 最小整机 / 整柜落地对照（全稠密 Dense 口径）
                 </CardTitle>
                 <span className="text-[11px] text-slate-500">
-                  实时联动「硬件机器与报价」中的自定义价格与机型
+                  实时联动「硬件机器与报价」中的自定义算力与价格
                 </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    {
+                      id: "all",
+                      label: `全部机型 (${result.sku_options.length})`,
+                    },
+                    { id: "ascend", label: `华为昇腾 Ascend (${ascendCount})` },
+                    { id: "nvidia", label: `NVIDIA GPU (${nvidiaCount})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setVendorFilter(tab.id)}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                      vendorFilter === tab.id
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             </CardHeader>
             <CardContent className="p-0">
@@ -1211,7 +1254,7 @@ export function HardwareCalculatorPage({
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
                       <th className="px-4 py-2.5">硬件机型与运行规格</th>
-                      <th className="px-3 py-2.5">最小整机规模</th>
+                      <th className="px-3 py-2.5">最小整机 / 整柜</th>
                       <th className="px-3 py-2.5">4 维理论最小卡数</th>
                       <th className="px-3 py-2.5">实际硬件规格</th>
                       <th className="px-3 py-2.5">预估实测 SLA</th>
@@ -1221,8 +1264,9 @@ export function HardwareCalculatorPage({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {result.sku_options.map((opt, idx) => {
+                    {visibleSkuOptions.map((opt, idx) => {
                       const isRecommended = idx === 0;
+                      const unitLabel = opt.cards_per_node >= 32 ? "整柜" : "台";
                       return (
                         <tr
                           key={opt.option_id}
@@ -1235,6 +1279,16 @@ export function HardwareCalculatorPage({
                           <td className="px-4 py-3">
                             <div className="space-y-1">
                               <div className="flex flex-wrap items-center gap-1.5">
+                                <Badge
+                                  variant="outline"
+                                  className={
+                                    opt.vendor === "nvidia"
+                                      ? "border-lime-300 bg-lime-50 px-1.5 py-0 text-[10px] font-semibold text-lime-900"
+                                      : "border-rose-200 bg-rose-50 px-1.5 py-0 text-[10px] font-semibold text-rose-800"
+                                  }
+                                >
+                                  {opt.vendor === "nvidia" ? "NVIDIA" : "昇腾"}
+                                </Badge>
                                 <span className="font-semibold text-slate-950">
                                   {opt.display_name}
                                 </span>
@@ -1249,7 +1303,8 @@ export function HardwareCalculatorPage({
                                   variant="outline"
                                   className="px-1.5 py-0 font-mono text-[10px]"
                                 >
-                                  {opt.effective_quantization}
+                                  {opt.effective_quantization} · 单卡{" "}
+                                  {opt.single_card_tflops.toLocaleString()}T
                                 </Badge>
                                 <span className="text-slate-500">
                                   {opt.form_factor_label}
@@ -1266,7 +1321,7 @@ export function HardwareCalculatorPage({
                           <td className="px-3 py-3">
                             <div className="space-y-1">
                               <div className="font-mono text-sm font-bold text-slate-950">
-                                {opt.min_nodes} 台 / {opt.min_cards} 卡
+                                {opt.min_nodes} {unitLabel} / {opt.min_cards} 卡
                               </div>
                               <div className="text-[11px] text-slate-600">
                                 {opt.pd_layout_label}
@@ -1290,7 +1345,9 @@ export function HardwareCalculatorPage({
 
                           <td className="px-3 py-3 font-mono text-[11px] text-slate-700">
                             <div className="space-y-0.5">
-                              <div>显存：{opt.provided_vram_gb} GB</div>
+                              <div>
+                                显存：{opt.provided_vram_gb.toLocaleString()} GB
+                              </div>
                               <div>带宽：{opt.provided_bandwidth_tbps} TB/s</div>
                               <div>
                                 算力：{opt.provided_nominal_tflops.toLocaleString()}{" "}
