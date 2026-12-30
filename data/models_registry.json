@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1.0",
-  "updated_at": "2026-12-14",
+  "updated_at": "2026-12-30",
   "scoring_methodology": "原始分采集自 2026 年 11–12 月最新权威公开榜单（BenchLM 2026-12-14 Coding/Reasoning/Agentic/Multimodal/Open-Source/Chinese 综合榜、Epoch AI SWE-bench Verified、Berkeley BFCL v4、Vectara HHEM-2.3 2026-11-24），并在 raw_benchmarks 中逐项保留原文；benchmarks 为按当期各维 SOTA 锚点归一化的 0–100 标准分，未公开发布评测成绩的维度严格置 null（绝不以 0 替代），由引擎按非空维度自动按比例重分配权重。",
   "models": [
     {
@@ -44,9 +44,18 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 68.9"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Open-Source", "url": "https://benchlm.ai/best/open-source" },
-        { "name": "BenchLM Coding", "url": "https://benchlm.ai/coding" },
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" }
+        {
+          "name": "BenchLM Open-Source",
+          "url": "https://benchlm.ai/best/open-source"
+        },
+        {
+          "name": "BenchLM Coding",
+          "url": "https://benchlm.ai/coding"
+        },
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "950dt_96g_hbm",
@@ -93,9 +102,18 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 70.9 / MMMU-Pro 84.1% (开源 #1)"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Open-Source", "url": "https://benchlm.ai/best/open-source" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" },
-        { "name": "BenchLM MMMU-Pro", "url": "https://benchlm.ai/benchmarks/mmmu-pro" }
+        {
+          "name": "BenchLM Open-Source",
+          "url": "https://benchlm.ai/best/open-source"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        },
+        {
+          "name": "BenchLM MMMU-Pro",
+          "url": "https://benchlm.ai/benchmarks/mmmu-pro"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "950dt_96g_hbm",
@@ -142,9 +160,18 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 61.0"
       },
       "benchmark_sources": [
-        { "name": "Epoch AI SWE-bench Verified", "url": "https://epoch.ai/benchmarks/swe-bench-verified" },
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
-        { "name": "BenchLM Open-Source", "url": "https://benchlm.ai/best/open-source" }
+        {
+          "name": "Epoch AI SWE-bench Verified",
+          "url": "https://epoch.ai/benchmarks/swe-bench-verified"
+        },
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        },
+        {
+          "name": "BenchLM Open-Source",
+          "url": "https://benchlm.ai/best/open-source"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "950dt_96g_hbm",
@@ -178,7 +205,7 @@
         "reasoning": 86,
         "coding": 87,
         "chinese_long_context": 92,
-        "anti_hallucination": 89.0,
+        "anti_hallucination": 89,
         "instruction_tool": 87,
         "multimodal_ocr": 84
       },
@@ -191,9 +218,18 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 62.7"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Open-Source", "url": "https://benchlm.ai/best/open-source" },
-        { "name": "BenchLM Chinese Models", "url": "https://benchlm.ai/best/chinese-models" },
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" }
+        {
+          "name": "BenchLM Open-Source",
+          "url": "https://benchlm.ai/best/open-source"
+        },
+        {
+          "name": "BenchLM Chinese Models",
+          "url": "https://benchlm.ai/best/chinese-models"
+        },
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910c_64g",
@@ -240,8 +276,14 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 64.9"
       },
       "benchmark_sources": [
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" }
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_64g",
@@ -288,8 +330,14 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 64.4"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Open-Source", "url": "https://benchlm.ai/best/open-source" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" }
+        {
+          "name": "BenchLM Open-Source",
+          "url": "https://benchlm.ai/best/open-source"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_64g",
@@ -336,7 +384,10 @@
         "multimodal_ocr_raw": null
       },
       "benchmark_sources": [
-        { "name": "BenchLM Open-Source", "url": "https://benchlm.ai/best/open-source" }
+        {
+          "name": "BenchLM Open-Source",
+          "url": "https://benchlm.ai/best/open-source"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_32g",
@@ -383,8 +434,14 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 62.8"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Open-Source", "url": "https://benchlm.ai/best/open-source" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" }
+        {
+          "name": "BenchLM Open-Source",
+          "url": "https://benchlm.ai/best/open-source"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_64g",
@@ -431,8 +488,14 @@
         "multimodal_ocr_raw": null
       },
       "benchmark_sources": [
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
-        { "name": "OpenCompass", "url": "https://github.com/open-compass/opencompass" }
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        },
+        {
+          "name": "OpenCompass",
+          "url": "https://github.com/open-compass/opencompass"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_32g",
@@ -479,8 +542,14 @@
         "multimodal_ocr_raw": "OCRBench / DocVQA 高吞吐票据标杆"
       },
       "benchmark_sources": [
-        { "name": "OpenCompass VLMEvalKit", "url": "https://github.com/open-compass/VLMEvalKit" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" }
+        {
+          "name": "OpenCompass VLMEvalKit",
+          "url": "https://github.com/open-compass/VLMEvalKit"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_32g",
@@ -527,8 +596,14 @@
         "multimodal_ocr_raw": null
       },
       "benchmark_sources": [
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
-        { "name": "OpenCompass", "url": "https://github.com/open-compass/opencompass" }
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        },
+        {
+          "name": "OpenCompass",
+          "url": "https://github.com/open-compass/opencompass"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_32g",
@@ -575,8 +650,14 @@
         "multimodal_ocr_raw": null
       },
       "benchmark_sources": [
-        { "name": "BenchLM Small Models", "url": "https://benchlm.ai/best/small-language-models" },
-        { "name": "BFCL v4", "url": "https://benchlm.ai/benchmarks/bfcl-v4" }
+        {
+          "name": "BenchLM Small Models",
+          "url": "https://benchlm.ai/best/small-language-models"
+        },
+        {
+          "name": "BFCL v4",
+          "url": "https://benchlm.ai/benchmarks/bfcl-v4"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_32g",
@@ -591,7 +672,7 @@
       "region": "overseas",
       "domestic_chip_support": "full",
       "architecture": "dense",
-      "total_params_b": 8.0,
+      "total_params_b": 8,
       "active_params_b": 4.5,
       "max_context_k": 128,
       "supports_vision": true,
@@ -623,8 +704,14 @@
         "multimodal_ocr_raw": "原生轻量多模态视觉与文档抽取"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Small Models", "url": "https://benchlm.ai/best/small-language-models" },
-        { "name": "BenchLM MultiChallenge SLM", "url": "https://benchlm.ai/benchmarks/scale-multichallenge-small" }
+        {
+          "name": "BenchLM Small Models",
+          "url": "https://benchlm.ai/best/small-language-models"
+        },
+        {
+          "name": "BenchLM MultiChallenge SLM",
+          "url": "https://benchlm.ai/benchmarks/scale-multichallenge-small"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": "910b_32g",
@@ -674,8 +761,14 @@
         "multimodal_ocr_raw": "支持批量票据/文档视觉抽取"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Alibaba Pricing", "url": "https://benchlm.ai/alibaba/api-pricing" },
-        { "name": "BenchLM Best Value", "url": "https://benchlm.ai/best/best-value-overall" }
+        {
+          "name": "BenchLM Alibaba Pricing",
+          "url": "https://benchlm.ai/alibaba/api-pricing"
+        },
+        {
+          "name": "BenchLM Best Value",
+          "url": "https://benchlm.ai/best/best-value-overall"
+        }
       ],
       "data_updated_at": "2026-12-14",
       "recommended_ascend_sku": null,
@@ -692,7 +785,7 @@
       "architecture": "unknown",
       "total_params_b": null,
       "active_params_b": null,
-      "max_context_k": 1000,
+      "max_context_k": 1024,
       "supports_vision": true,
       "supports_tool_calling": true,
       "min_vram_gb_fp16": null,
@@ -725,10 +818,16 @@
         "multimodal_ocr_raw": "Step 5 原生多模态理解"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Chinese Models", "url": "https://benchlm.ai/best/chinese-models" },
-        { "name": "BenchLM Agentic", "url": "https://benchlm.ai/agentic" }
+        {
+          "name": "BenchLM Chinese Models",
+          "url": "https://benchlm.ai/best/chinese-models"
+        },
+        {
+          "name": "BenchLM Agentic",
+          "url": "https://benchlm.ai/agentic"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "2026-12 BenchLM 中文厂商综合榜第一（72.4），定价 $1.00/$2.70（约 ¥7.2/¥19.44 每百万 Token），129 tok/s，1M 上下文。"
     },
@@ -743,7 +842,7 @@
       "architecture": "moe",
       "total_params_b": 552,
       "active_params_b": 16,
-      "max_context_k": 1000,
+      "max_context_k": 1024,
       "supports_vision": true,
       "supports_tool_calling": true,
       "min_vram_gb_fp16": null,
@@ -776,11 +875,20 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 68.9"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Chinese Models", "url": "https://benchlm.ai/best/chinese-models" },
-        { "name": "BenchLM Coding", "url": "https://benchlm.ai/coding" },
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" }
+        {
+          "name": "BenchLM Chinese Models",
+          "url": "https://benchlm.ai/best/chinese-models"
+        },
+        {
+          "name": "BenchLM Coding",
+          "url": "https://benchlm.ai/coding"
+        },
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "官方托管 API（$0.30/$1.20，约 ¥2.16/¥8.64 每百万 Token，209 tok/s），高并发客服与混合弹性溢出最具性价比；核心链路需注意高峰限流互备。"
     },
@@ -803,8 +911,8 @@
       "min_vram_gb_int4": null,
       "default_quantization": null,
       "api_pricing_cny_per_m": {
-        "input": 10.8,
-        "output": 32.4
+        "input": 10.26,
+        "output": 30.78
       },
       "latency_profile": {
         "ttft_ms_p50": 560,
@@ -828,11 +936,20 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 72.6"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Chinese Models", "url": "https://benchlm.ai/best/chinese-models" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" },
-        { "name": "BFCL v4", "url": "https://benchlm.ai/benchmarks/bfcl-v4" }
+        {
+          "name": "BenchLM Chinese Models",
+          "url": "https://benchlm.ai/best/chinese-models"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        },
+        {
+          "name": "BFCL v4",
+          "url": "https://benchlm.ai/benchmarks/bfcl-v4"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "阿里云企业级高 SLA 托管旗舰（$1.50/$4.50，约 ¥10.8/¥32.4），中文榜 #3、国内多模态第一梯队（72.6），限流风险低。"
     },
@@ -847,7 +964,7 @@
       "architecture": "unknown",
       "total_params_b": null,
       "active_params_b": null,
-      "max_context_k": 1000,
+      "max_context_k": 1024,
       "supports_vision": true,
       "supports_tool_calling": true,
       "min_vram_gb_fp16": null,
@@ -855,8 +972,8 @@
       "min_vram_gb_int4": null,
       "default_quantization": null,
       "api_pricing_cny_per_m": {
-        "input": 7.2,
-        "output": 21.6
+        "input": 10.08,
+        "output": 31.68
       },
       "latency_profile": {
         "ttft_ms_p50": 540,
@@ -880,11 +997,20 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 67.9"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Chinese Models", "url": "https://benchlm.ai/best/chinese-models" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" },
-        { "name": "Epoch AI SWE-bench Verified", "url": "https://epoch.ai/benchmarks/swe-bench-verified" }
+        {
+          "name": "BenchLM Chinese Models",
+          "url": "https://benchlm.ai/best/chinese-models"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        },
+        {
+          "name": "Epoch AI SWE-bench Verified",
+          "url": "https://epoch.ai/benchmarks/swe-bench-verified"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "智谱 2026-12 旗舰托管 API，支持 1M 上下文与原生视觉多模态（BenchLM Multimodal 67.9），国内政企合规服务体系完善。"
     },
@@ -908,7 +1034,7 @@
       "default_quantization": null,
       "api_pricing_cny_per_m": {
         "input": 57.6,
-        "output": 288.0
+        "output": 288
       },
       "latency_profile": {
         "ttft_ms_p50": 820,
@@ -932,11 +1058,20 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 91.0 (Est.)"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Coding", "url": "https://benchlm.ai/coding" },
-        { "name": "BenchLM Agentic", "url": "https://benchlm.ai/agentic" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" }
+        {
+          "name": "BenchLM Coding",
+          "url": "https://benchlm.ai/coding"
+        },
+        {
+          "name": "BenchLM Agentic",
+          "url": "https://benchlm.ai/agentic"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "2026-12 全球综合 #1（94.2）、Coding #1（96.2%）、Agentic #1（95.5%），定价 $8.00/$40.00（约 ¥57.6/¥288）；允许出域的高频 AI Coding 与复杂 Agent 首选旗舰。"
     },
@@ -960,7 +1095,7 @@
       "default_quantization": null,
       "api_pricing_cny_per_m": {
         "input": 57.6,
-        "output": 288.0
+        "output": 288
       },
       "latency_profile": {
         "ttft_ms_p50": 760,
@@ -984,11 +1119,20 @@
         "multimodal_ocr_raw": "BenchLM Multimodal #3 (87.6)"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Coding", "url": "https://benchlm.ai/coding" },
-        { "name": "BenchLM Reasoning", "url": "https://benchlm.ai/reasoning" },
-        { "name": "BenchLM Agentic", "url": "https://benchlm.ai/agentic" }
+        {
+          "name": "BenchLM Coding",
+          "url": "https://benchlm.ai/coding"
+        },
+        {
+          "name": "BenchLM Reasoning",
+          "url": "https://benchlm.ai/reasoning"
+        },
+        {
+          "name": "BenchLM Agentic",
+          "url": "https://benchlm.ai/agentic"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "Anthropic 2026-12 最新旗舰（综合 #2，Reasoning 93.7%、SWE-Rebench 96.6%，108 tok/s），与 GPT-6.3 Astra 构成高频 AI Coding 跨厂商双旗舰互备。"
     },
@@ -1003,7 +1147,7 @@
       "architecture": "unknown",
       "total_params_b": null,
       "active_params_b": null,
-      "max_context_k": 1000,
+      "max_context_k": 1024,
       "supports_vision": true,
       "supports_tool_calling": true,
       "min_vram_gb_fp16": null,
@@ -1012,7 +1156,7 @@
       "default_quantization": null,
       "api_pricing_cny_per_m": {
         "input": 21.6,
-        "output": 108.0
+        "output": 108
       },
       "latency_profile": {
         "ttft_ms_p50": 720,
@@ -1036,11 +1180,20 @@
         "multimodal_ocr_raw": "BenchLM Multimodal #6 (83.4)"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Reasoning", "url": "https://benchlm.ai/reasoning" },
-        { "name": "BenchLM Coding", "url": "https://benchlm.ai/coding" },
-        { "name": "BenchLM Agentic", "url": "https://benchlm.ai/agentic" }
+        {
+          "name": "BenchLM Reasoning",
+          "url": "https://benchlm.ai/reasoning"
+        },
+        {
+          "name": "BenchLM Coding",
+          "url": "https://benchlm.ai/coding"
+        },
+        {
+          "name": "BenchLM Agentic",
+          "url": "https://benchlm.ai/agentic"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "2026-12 BenchLM Reasoning #1（93.9%）与 Coding #2（92.4%），定价仅 $3.00/$15.00（¥21.6/¥108，不到同级旗舰 40% 价格）且达 113 tok/s，极致前沿性价比。"
     },
@@ -1064,7 +1217,7 @@
       "default_quantization": null,
       "api_pricing_cny_per_m": {
         "input": 14.4,
-        "output": 72.0
+        "output": 72
       },
       "latency_profile": {
         "ttft_ms_p50": 540,
@@ -1088,10 +1241,16 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 72.7"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Coding", "url": "https://benchlm.ai/coding" },
-        { "name": "BenchLM Agentic", "url": "https://benchlm.ai/agentic" }
+        {
+          "name": "BenchLM Coding",
+          "url": "https://benchlm.ai/coding"
+        },
+        {
+          "name": "BenchLM Agentic",
+          "url": "https://benchlm.ai/agentic"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "Anthropic 2026-12 中档高速主力（$2.00/$10.00，153 tok/s），BenchLM Coding #7（85.9%），适合大团队日常高频 AI Coding 降本替代。"
     },
@@ -1115,7 +1274,7 @@
       "default_quantization": null,
       "api_pricing_cny_per_m": {
         "input": 14.4,
-        "output": 72.0
+        "output": 72
       },
       "latency_profile": {
         "ttft_ms_p50": 580,
@@ -1139,11 +1298,20 @@
         "multimodal_ocr_raw": "BenchLM Multimodal #4 (86.4)"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Reasoning", "url": "https://benchlm.ai/reasoning" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" },
-        { "name": "BenchLM Agentic", "url": "https://benchlm.ai/agentic" }
+        {
+          "name": "BenchLM Reasoning",
+          "url": "https://benchlm.ai/reasoning"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        },
+        {
+          "name": "BenchLM Agentic",
+          "url": "https://benchlm.ai/agentic"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "OpenAI 中档价位（$2.00/$10.00）实现推理 #4（89.1%）、多模态 #4（86.4）、Agentic #6（87.1%），复杂战略分析与非涉密多模态高性价比优选。"
     },
@@ -1158,7 +1326,7 @@
       "architecture": "unknown",
       "total_params_b": null,
       "active_params_b": null,
-      "max_context_k": 1000,
+      "max_context_k": 1024,
       "supports_vision": true,
       "supports_tool_calling": true,
       "min_vram_gb_fp16": null,
@@ -1167,7 +1335,7 @@
       "default_quantization": null,
       "api_pricing_cny_per_m": {
         "input": 10.8,
-        "output": 54.0
+        "output": 54
       },
       "latency_profile": {
         "ttft_ms_p50": 380,
@@ -1191,11 +1359,20 @@
         "multimodal_ocr_raw": "BenchLM Multimodal 73.4"
       },
       "benchmark_sources": [
-        { "name": "BenchLM Coding", "url": "https://benchlm.ai/coding" },
-        { "name": "BenchLM Agentic", "url": "https://benchlm.ai/agentic" },
-        { "name": "BenchLM Multimodal", "url": "https://benchlm.ai/best/multimodal" }
+        {
+          "name": "BenchLM Coding",
+          "url": "https://benchlm.ai/coding"
+        },
+        {
+          "name": "BenchLM Agentic",
+          "url": "https://benchlm.ai/agentic"
+        },
+        {
+          "name": "BenchLM Multimodal",
+          "url": "https://benchlm.ai/best/multimodal"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "Google 2026-12 极速轻量旗舰（$1.50/$7.50，196 tok/s，1M 上下文），高并发在线交互与低延迟多模态批处理性价比标杆。"
     },
@@ -1219,7 +1396,7 @@
       "default_quantization": null,
       "api_pricing_cny_per_m": {
         "input": 1.44,
-        "output": 9.0
+        "output": 9
       },
       "latency_profile": {
         "ttft_ms_p50": 280,
@@ -1243,10 +1420,16 @@
         "multimodal_ocr_raw": "BenchLM Best Value Multimodal Top 20"
       },
       "benchmark_sources": [
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
-        { "name": "BenchLM Best Value Multimodal", "url": "https://benchlm.ai/best/best-value-multimodal" }
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        },
+        {
+          "name": "BenchLM Best Value Multimodal",
+          "url": "https://benchlm.ai/best/best-value-multimodal"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "OpenAI 极低价经济小模型 API（$0.20/$1.25，约 ¥1.44/¥9.00），在 Vectara HHEM-2.3 抗幻觉榜高居全球 #2（96.9%），非涉密客服与 RAG 摘要极致性价比。"
     },
@@ -1261,7 +1444,7 @@
       "architecture": "unknown",
       "total_params_b": null,
       "active_params_b": null,
-      "max_context_k": 1000,
+      "max_context_k": 1024,
       "supports_vision": true,
       "supports_tool_calling": true,
       "min_vram_gb_fp16": null,
@@ -1294,10 +1477,16 @@
         "multimodal_ocr_raw": "原生视觉票据/PDF 批量离线处理"
       },
       "benchmark_sources": [
-        { "name": "Vectara HHEM-2.3", "url": "https://github.com/vectara/hallucination-leaderboard" },
-        { "name": "BenchLM Google Pricing", "url": "https://benchlm.ai/google/api-pricing" }
+        {
+          "name": "Vectara HHEM-2.3",
+          "url": "https://github.com/vectara/hallucination-leaderboard"
+        },
+        {
+          "name": "BenchLM Google Pricing",
+          "url": "https://benchlm.ai/google/api-pricing"
+        }
       ],
-      "data_updated_at": "2026-12-14",
+      "data_updated_at": "2026-12-30",
       "recommended_ascend_sku": null,
       "notes": "Google 极低价 Flash-Lite API（$0.10/$0.40，约 ¥0.72/¥2.88，Batch 离线再享 5 折），Vectara 抗幻觉全球 #3（96.7%）+ 290 tok/s，海量票据清洗与高并发客服潮汐溢出首选。"
     }
